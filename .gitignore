@@ -1,0 +1,14 @@
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Runtime data
+*.db
+
+# Tools
+.pytest_cache/
+.vscode/
