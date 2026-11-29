@@ -8,7 +8,12 @@ __pycache__/
 
 # Runtime data
 *.db
+*.db-wal
+*.db-shm
 
 # Tools
 .pytest_cache/
 .vscode/
+# Benchmark run in progress
+evals/results/partial.jsonl
+.ruff_cache/

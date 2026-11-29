@@ -1,0 +1,54 @@
+/* Requester chat portal */
+
+.chat-header { display: flex; align-items: center; gap: 10px; min-height: 53px; padding: 10px 24px; border-bottom: 1px solid var(--line); background: var(--white); }
+.chat-header .code { font-weight: 600; }
+.chat-header .summary { color: var(--slate); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+.chat-scroll { flex: 1; overflow-y: auto; scroll-behavior: smooth; }
+.chat-inner { max-width: 820px; margin: 0 auto; padding: 24px; }
+
+.welcome { text-align: center; padding: 14vh 24px 24px; animation: msg-in .3s var(--ease) both; }
+.welcome h1 { font-size: 26px; font-weight: 600; margin: 0 0 8px; color: var(--navy); }
+.welcome p { color: var(--slate); margin: 0 auto; max-width: 480px; }
+
+.countdown { display: flex; align-items: center; gap: 10px; justify-content: center; background: var(--green-soft); border: 1px solid var(--green-line); color: var(--green); border-radius: 8px; padding: 8px 12px; font-size: 13px; margin-bottom: 10px; animation: msg-in .25s var(--ease) both; }
+.countdown .ring { width: 18px; height: 18px; flex: none; }
+.countdown .ring circle { fill: none; stroke-width: 3; }
+.countdown .ring .track { stroke: var(--green-line); }
+.countdown .ring .progress { stroke: var(--green); stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; transition: stroke-dashoffset 1s linear; }
+
+.composer-wrap { padding: 0 24px 18px; }
+.composer-inner { max-width: 820px; margin: 0 auto; }
+.quick-replies { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 12px; min-height: 0; }
+.chip {
+  border: 1px solid var(--line); background: var(--white); border-radius: 999px; padding: 5px 14px; font-size: 13px;
+  color: var(--slate); cursor: pointer; animation: msg-in .25s var(--ease) both; transition: border-color .15s, color .15s;
+}
+.chip:nth-child(2) { animation-delay: .04s; }
+.chip:nth-child(3) { animation-delay: .08s; }
+.chip:nth-child(4) { animation-delay: .12s; }
+.chip:hover:not(:disabled) { border-color: var(--blue); color: var(--blue); }
+.chip:disabled { opacity: .5; cursor: not-allowed; }
+.chip.human { border-style: dashed; display: inline-flex; align-items: center; gap: 6px; }
+.chip.human svg { width: 14px; height: 14px; }
+
+.composer { display: flex; align-items: flex-end; gap: 8px; background: var(--white); border: 1px solid var(--line); border-radius: 12px; padding: 6px 6px 6px 14px; box-shadow: var(--shadow); transition: border-color .15s; }
+.composer:focus-within { border-color: var(--blue); }
+/* Ghost-text autocomplete: the textarea is transparent over a mirror that shows the suggested ending. */
+.input-stack { position: relative; flex: 1; display: grid; }
+.input-stack > * { grid-area: 1 / 1; font: inherit; line-height: 1.5; padding: 7px 0; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ghost { color: transparent; pointer-events: none; }
+.ghost .hint { color: var(--muted); }
+.ghost .key { display: inline-block; margin-left: 6px; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; line-height: 16px; vertical-align: 1px; }
+.composer textarea { border: 0; outline: 0; resize: none; max-height: 180px; min-height: 24px; background: transparent; overflow-y: auto; }
+.composer textarea:focus { outline: none; }
+.send-btn { width: 36px; height: 36px; border-radius: 8px; border: 0; background: var(--blue); color: #fff; cursor: pointer; display: grid; place-items: center; flex: none; transition: background .15s, transform .1s; }
+.send-btn:active:not(:disabled) { transform: scale(.94); }
+.send-btn:disabled { background: #b8c4d8; cursor: not-allowed; }
+.send-btn svg { width: 18px; height: 18px; }
+@media (max-width: 760px) {
+  .chat-header { padding: 8px 12px; flex-wrap: wrap; }
+  .chat-inner { padding: 16px 12px; }
+  .composer-wrap { padding: 0 12px 12px; }
+  .welcome { padding-top: 8vh; }
+}
+.composer-foot { display: flex; justify-content: flex-end; min-height: 18px; font-size: 12px; color: var(--muted); margin-top: 6px; padding: 0 4px; }

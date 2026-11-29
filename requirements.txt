@@ -1,7 +1,6 @@
-fastapi
-uvicorn
-openai
-langgraph
-python-dotenv
-pytest
-httpx
+fastapi==0.165.0
+uvicorn==0.55.0
+openai==3.60.0
+langgraph==1.2.24
+python-dotenv==1.2.4
+httpx==0.29.0

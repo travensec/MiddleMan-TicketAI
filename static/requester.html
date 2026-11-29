@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IT Support · MiddleMan - TicketAI</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/requester.css">
+  <script type="module" src="/static/js/requester/main.js"></script>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Menu" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <a class="brand" href="/">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14v-3a9 9 0 0 1 18 0v3"/><path d="M21 15a2 2 0 0 1-2 2h-1v-6h1a2 2 0 0 1 2 2z"/><path d="M3 15a2 2 0 0 0 2 2h1v-6H5a2 2 0 0 0-2 2z"/><path d="M18 17v1a3 3 0 0 1-3 3h-3"/></svg>
+      MiddleMan <span class="sub">TicketAI</span>
+    </a>
+    <span class="demo-note" title="Tickets are visible in the Technician Portal to anyone, so don't enter real personal or company information."><span class="long">Public demo · don't enter real information</span><span class="short">Demo · no real info</span></span>
+    <div class="spacer"></div>
+    <span class="usage" id="usage" hidden></span>
+    <span class="mode-badge" id="mode-badge"></span>
+    <label><span>Signed in as</span>
+      <select id="requester-select" aria-label="Simulated requester"></select>
+    </label>
+  </header>
+
+  <nav class="sidebar" id="sidebar" aria-label="Main"></nav>
+
+  <main class="main">
+    <div class="chat-header" id="chat-header" hidden>
+      <span class="code" id="ticket-code"></span>
+      <span id="ticket-status"></span>
+      <span class="summary" id="ticket-summary"></span>
+      <button class="btn small success" id="btn-resolved" type="button">My issue is resolved</button>
+      <button class="btn small" id="btn-escalate" type="button">Talk to a technician</button>
+    </div>
+
+    <div class="chat-scroll" id="chat-scroll">
+      <div class="chat-inner">
+        <section class="welcome" id="welcome">
+          <h1>How can I help you today?</h1>
+          <p>Describe your technical issue, and I'll help you troubleshoot it or connect you with an IT technician.</p>
+        </section>
+        <div id="messages" aria-live="polite"></div>
+        <div id="typing"></div>
+      </div>
+    </div>
+
+    <div class="composer-wrap">
+      <div class="composer-inner">
+        <div class="notice" id="notice" role="status" hidden></div>
+        <div class="countdown" id="countdown" hidden>
+          <svg class="ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="track" cx="10" cy="10" r="8"/><circle class="progress" cx="10" cy="10" r="8"/></svg>
+          <span id="countdown-text"></span>
+        </div>
+        <div class="quick-replies" id="quick-replies" aria-label="Suggested replies"></div>
+        <form class="composer" id="composer">
+          <div class="input-stack">
+            <div class="ghost" id="ghost" aria-hidden="true"></div>
+            <label class="sr-only" for="input">Message</label>
+            <textarea id="input" rows="1" placeholder="Describe your issue..." autocomplete="off"></textarea>
+          </div>
+          <button class="send-btn" id="send" type="submit" aria-label="Send" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>
+          </button>
+        </form>
+        <div class="composer-foot"><span id="ghost-hint" hidden>Tab to accept suggestion</span></div>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

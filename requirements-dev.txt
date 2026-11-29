@@ -1,0 +1,6 @@
+# Everything needed to run the tests, linter, browser tests, benchmark, and demo recorder.
+-r requirements.txt
+pytest==9.2.0
+ruff==0.16.9
+playwright==1.63.0
+pillow==12.3.0

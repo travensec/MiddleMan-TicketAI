@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Technician Portal · MiddleMan - TicketAI</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/technician.css">
+  <script type="module" src="/static/js/technician/main.js"></script>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Menu" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <a class="brand" href="/">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14v-3a9 9 0 0 1 18 0v3"/><path d="M21 15a2 2 0 0 1-2 2h-1v-6h1a2 2 0 0 1 2 2z"/><path d="M3 15a2 2 0 0 0 2 2h1v-6H5a2 2 0 0 0-2 2z"/><path d="M18 17v1a3 3 0 0 1-3 3h-3"/></svg>
+      MiddleMan <span class="sub">TicketAI</span>
+    </a>
+    <span class="demo-note" title="Tickets are visible in the Technician Portal to anyone, so don't enter real personal or company information."><span class="long">Public demo · don't enter real information</span><span class="short">Demo · no real info</span></span>
+    <div class="spacer"></div>
+    <span class="mode-badge" id="mode-badge"></span>
+  </header>
+
+  <nav class="sidebar" id="sidebar" aria-label="Main"></nav>
+
+  <main class="main portal">
+    <section class="banner">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <div>
+        <h1>IT Department · Technician Portal</h1>
+        <p>Demonstration mode: authentication is not required.</p>
+      </div>
+      <div class="spacer"></div>
+      <label>Acting as <select id="tech-select" aria-label="Acting technician"></select></label>
+    </section>
+
+    <nav class="view-tabs" aria-label="Views">
+      <a class="view-tab" href="#dashboard" data-view-link="dashboard">Ticket Dashboard</a>
+      <a class="view-tab" href="#archived" data-view-link="archived">Archived <span class="count" id="archived-count"></span></a>
+    </nav>
+
+    <section id="view-dashboard" data-view="dashboard" hidden>
+      <div class="metrics" id="metrics" aria-label="Ticket metrics"></div>
+      <div class="toolbar" aria-label="Filters">
+        <input class="input" id="search" type="search" placeholder="Search ticket #, requester, or issue">
+        <select id="f-priority" aria-label="Priority"><option value="">All priorities</option></select>
+        <select id="f-status" aria-label="Status"><option value="">All statuses</option></select>
+        <select id="f-category" aria-label="Category"><option value="">All categories</option></select>
+        <label class="check"><input type="checkbox" id="f-warning"> Early warnings</label>
+        <label class="check"><input type="checkbox" id="f-unassigned"> Unassigned</label>
+        <label class="check"><input type="checkbox" id="f-mine"> Assigned to me</label>
+        <select id="sort" aria-label="Sort">
+          <option value="waiting">Sort: Waiting longest</option>
+          <option value="priority">Sort: Priority</option>
+          <option value="updated">Sort: Last updated</option>
+          <option value="created">Sort: Newest</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Ticket #</th><th>Requester</th><th>Issue</th><th>Category</th>
+              <th><span class="th-inner">Priority Lvl. <span class="legend-slot"></span></span></th>
+              <th>Status</th><th>Assigned Tech</th><th>Last Updated</th>
+            </tr>
+          </thead>
+          <tbody id="ticket-rows"></tbody>
+        </table>
+      </div>
+      <section class="feed" aria-label="Recent activity">
+        <h3><span class="live-dot"></span> Recent activity</h3>
+        <ol id="feed"></ol>
+      </section>
+    </section>
+
+    <section id="view-archived" data-view="archived" hidden>
+      <div class="toolbar" aria-label="Search archived tickets">
+        <input class="input" id="archive-search" type="search" placeholder="Search closed tickets">
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Ticket #</th><th>Requester</th><th>Issue</th><th>Category</th>
+              <th><span class="th-inner">Priority Lvl. <span class="legend-slot"></span></span></th>
+              <th>Resolution</th><th>Assigned Tech</th><th>Closed</th>
+            </tr>
+          </thead>
+          <tbody id="archived-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<div class="drawer-backdrop" id="backdrop" hidden></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="d-code" hidden>
+  <div class="drawer-head">
+    <div class="row1">
+      <h2 id="d-code"></h2>
+      <span id="d-badges"></span>
+      <span class="waiting" id="d-waiting"></span>
+      <span class="spacer"></span>
+      <button class="icon-btn" id="d-close" type="button" aria-label="Close ticket">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="title" id="d-title"></div>
+    <div class="drawer-actions">
+      <button class="btn primary small" id="a-claim" type="button">Claim ticket</button>
+      <label>Assigned Tech <select id="a-assignee"></select></label>
+      <label>Priority <select id="a-priority"></select> <span class="legend-slot"></span></label>
+      <label>Status <select id="a-status"></select></label>
+    </div>
+  </div>
+  <div class="drawer-body" id="d-body">
+    <section class="panel warning" data-panel="warning" hidden>
+      <button class="panel-head" type="button"><span class="ew">!</span> Early warning
+        <span class="badge" data-badge></span><span class="spacer"></span><svg class="chev" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="panel-body"><div class="inner"><div class="pad" data-content></div></div></div>
+    </section>
+
+    <section class="panel" data-panel="conversation">
+      <button class="panel-head" type="button">Conversation <span class="badge" data-badge></span>
+        <span class="spacer"></span><svg class="chev" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="panel-body"><div class="inner"><div class="pad">
+        <div class="transcript" id="d-transcript"><div id="d-typing"></div></div>
+        <div class="reply-box">
+          <textarea id="reply-text" placeholder="Reply to the requester (they see this in their chat)..."></textarea>
+          <button class="btn primary" id="a-reply" type="button">Send</button>
+        </div>
+      </div></div></div>
+    </section>
+
+    <section class="panel" data-panel="details">
+      <button class="panel-head" type="button">Requester &amp; issue details <span class="badge" data-badge></span>
+        <span class="spacer"></span><svg class="chev" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="panel-body"><div class="inner"><div class="pad" data-content></div></div></div>
+    </section>
+
+    <section class="panel ai" data-panel="diagnosis">
+      <button class="panel-head" type="button">AI diagnosis &amp; troubleshooting steps <span class="ai-tag">AI-generated · verify before acting</span>
+        <span class="spacer"></span><svg class="chev" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="panel-body"><div class="inner"><div class="pad" data-content></div></div></div>
+    </section>
+
+    <section class="panel" data-panel="notes">
+      <button class="panel-head" type="button">Internal notes <span class="badge" data-badge></span>
+        <span class="spacer"></span><svg class="chev" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="panel-body"><div class="inner"><div class="pad">
+        <div id="d-notes"></div>
+        <div class="stack">
+          <textarea id="note-text" placeholder="Add an internal note (the requester never sees these)"></textarea>
+          <div class="row"><button class="btn" id="a-note" type="button">Add note</button></div>
+        </div>
+      </div></div></div>
+    </section>
+
+    <section class="panel" data-panel="history">
+      <button class="panel-head" type="button">Activity history <span class="badge" data-badge></span>
+        <span class="spacer"></span><svg class="chev" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="panel-body"><div class="inner"><div class="pad"><ul class="timeline" data-content></ul></div></div></div>
+    </section>
+
+    <section class="panel" data-panel="resolution">
+      <button class="panel-head" type="button">Resolution <span class="badge" data-badge></span>
+        <span class="spacer"></span><svg class="chev" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="panel-body"><div class="inner"><div class="pad">
+        <div class="stack">
+          <textarea id="resolution-text" placeholder="What fixed the issue? (required to resolve)"></textarea>
+          <div class="row">
+            <button class="btn" id="a-save-resolution" type="button">Save</button>
+            <button class="btn success" id="a-resolve" type="button">Mark resolved</button>
+            <button class="btn" id="a-close" type="button">Close ticket</button>
+          </div>
+        </div>
+      </div></div></div>
+    </section>
+  </div>
+</aside>
+
+<dialog id="resolve-dialog" aria-labelledby="resolve-title">
+  <form method="dialog">
+    <div class="dialog-body">
+      <h2 id="resolve-title">Resolve ticket</h2>
+      <p>Briefly describe what fixed the issue. This is saved with the ticket.</p>
+      <label class="sr-only" for="resolve-summary">Resolution summary</label>
+      <textarea id="resolve-summary" required></textarea>
+    </div>
+    <div class="dialog-actions">
+      <button class="btn" value="cancel" type="submit" formnovalidate>Cancel</button>
+      <button class="btn primary" value="confirm" type="submit">Mark resolved</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

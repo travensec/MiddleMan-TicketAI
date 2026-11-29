@@ -1,0 +1,12 @@
+[project]
+name = "middleman-ticketai"
+version = "1.0.0"
+description = "AI-powered IT help desk: multi-agent troubleshooting with a technician portal."
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 130
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
