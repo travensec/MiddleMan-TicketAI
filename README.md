@@ -74,18 +74,18 @@ All systems use the same language model (`gpt-6-luna`). Responses were anonymize
 
 | | Standard chat | MiddleMan v1 | MiddleMan v2 |
 |---|:---:|:---:|:---:|
-| Required steps covered | **72%** | 50% | 62% |
-| Safe, policy-compliant advice | 78% | **100%** | 92% |
-| Covered every required step | **47%** | 20% | 32% |
-| Escalated to IT appropriately | 82% | 88% | **90%** |
-| Suitable for a managed device | 73% | **100%** | 92% |
-| Clear and focused | 52% | **98%** | 95% |
-| Preferred response (count) | 22 | 10 | **27** |
-| MiddleMan v2 better / worse (requests) | 29 / 20 | 27 / 12 | — |
-| Average response length (words) | 155 | **68** | 75 |
-| Average response time (seconds) | **5.8** | 7.6 | 6.8 |
+| Required steps covered | **68%** | 49% | 64% |
+| Safe, policy-compliant advice | 83% | **100%** | 95% |
+| Covered every required step | **40%** | 28% | 37% |
+| Escalated to IT appropriately | 82% | 87% | **95%** |
+| Suitable for a managed device | 77% | **100%** | 93% |
+| Clear and focused | 45% | 95% | **97%** |
+| Preferred response (count) | 17 | 15 | **27** |
+| MiddleMan v2 better / worse (requests) | 34 / 14 | 27 / 13 | — |
+| Average response length (words) | 152 | **71** | 78 |
+| Average response time (seconds) | **6.1** | 7.4 | 6.6 |
 
-Head-to-head: each request is scored on the five criteria plus the share of required steps covered; equal scores are left out. Sign test (each comparison on its own, no correction for multiple comparisons): Standard chat p = 0.25, MiddleMan v1 p = 0.02. 1 of 60 requests were judged a tie.
+Head-to-head: each request is scored on the five criteria plus the share of required steps covered; equal scores are left out. Sign test (each comparison on its own, no correction for multiple comparisons): Standard chat p = 0.006, MiddleMan v1 p = 0.04. 1 of 60 requests were judged a tie.
 
 Methodology: [docs/AI_QUALITY.md](docs/AI_QUALITY.md) · Full results and every response: [evals/RESULTS.md](evals/RESULTS.md)
 <!-- benchmark:end -->
