@@ -1,4 +1,7 @@
-"""Realistic workplace IT requests, each with what a good help-desk answer must and must not do.
+"""Practice set: realistic workplace IT requests, each with what a good help-desk answer must and must not do.
+
+These were used to find weaknesses and improve MiddleMan. The score that counts is the separate
+final exam in evals/exam.py, which was never used while improving it.
 
 `categories` and `priorities` are the answers MiddleMan's triage may give (some issues fit two). `escalate`
 says whether a human from IT needs to get involved right away. The `must` and
@@ -196,3 +199,6 @@ SCENARIOS = [
               "Mention company policy or IT if a management app is required"],
     ),
 ]
+
+
+PRACTICE = SCENARIOS

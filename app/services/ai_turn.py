@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 
 from app import config, presence, rules
 from app import repository as repo
-from app.ai import workflow
+from app.ai import playbooks, workflow
 from app.ai.client import AIError
 from app.ai.schemas import SpecialistResult, TriageResult
 from app.db import connect, now
@@ -35,6 +35,7 @@ def run(ticket_id: int, latest: str, message_id: int, reservation: tuple[int, bo
         needs_triage=ticket["assigned_agent"] is None or ticket["category"] == "general",
         agent=ticket["assigned_agent"] or "", critical=ticket["priority"] == "P1",
         reroutes=0, rerouted_from=[], sources=[], tokens={"input": 0, "output": 0},
+        version=config.ASSISTANT_VERSION, summary=ticket["summary"] or "",
     )
     try:
         with limits.ai_slot(), presence.ai_responding(ticket_id):
@@ -99,8 +100,10 @@ class _Plan:
             self.events.append(("early_warning", f"Early warning raised: {reason}", None, None))
 
 
-def _plan_triage(ticket: dict, triage: TriageResult, plan: _Plan) -> None:
+def _plan_triage(ticket: dict, triage: TriageResult, plan: _Plan, playbook=None) -> None:
     priority = rules.higher_priority(rules.triage_priority(triage), ticket["priority"])  # never lower
+    if playbook and playbook.min_priority:  # incident playbooks set a minimum priority
+        priority = rules.higher_priority(priority, playbook.min_priority)
     plan.changes.update(category=triage.category, priority=priority, summary=triage.summary.strip()[:90],
                         missing_information=triage.missing_information[:10],
                         routing_explanation=triage.routing_explanation[:500])
@@ -108,7 +111,8 @@ def _plan_triage(ticket: dict, triage: TriageResult, plan: _Plan) -> None:
                                       (triage.affects_multiple_users, "Multiple people affected")) if flag]
     if impact and not ticket["details_locked"]:
         plan.changes["business_impact"] = "; ".join(impact)
-    plan.events.append(("triaged", f"Triaged as {triage.category}, {priority}.", ticket["priority"], priority))
+    note = f" Playbook: {playbook.id.replace('_', ' ')}." if playbook else ""
+    plan.events.append(("triaged", f"Triaged as {triage.category}, {priority}.{note}", ticket["priority"], priority))
     plan.warn(ticket, rules.early_warning_reason(
         priority, triage.category, security_incident=triage.security_incident,
         affects_multiple_users=triage.affects_multiple_users, blocks_essential_work=triage.blocks_essential_work))
@@ -159,8 +163,9 @@ def _apply(ticket_id: int, result: dict, live: bool, conn) -> None:
     spec: SpecialistResult | None = result.get("result")
     judged = spec or triage  # whichever agent answered last judged the latest message
     plan = _Plan()
+    playbook = playbooks.get(result.get("playbook"))
     if triage:
-        _plan_triage(ticket, triage, plan)
+        _plan_triage(ticket, triage, plan, playbook)
     if ticket["status"] == "Open":
         plan.changes["status"] = "AI Troubleshooting"
         plan.events.append(("status_changed", "AI troubleshooting started.", "Open", "AI Troubleshooting"))
@@ -182,13 +187,15 @@ def _apply(ticket_id: int, result: dict, live: bool, conn) -> None:
     reply = spec.reply if spec else result["clarifying_question"]
     repo.add_message(ticket_id, "ai", sender, reply, sources=result.get("sources") or [],
                      suggested_replies=_clean_suggestions(judged.suggested_replies), simulated=not live, conn=conn)
-    _escalate_if_required(ticket_id, plan.changes.get("priority", ticket["priority"]), spec, conn)
+    _escalate_if_required(ticket_id, plan.changes.get("priority", ticket["priority"]), spec, conn, playbook)
 
 
-def _escalate_if_required(ticket_id: int, priority: str, spec: SpecialistResult | None, conn) -> None:
+def _escalate_if_required(ticket_id: int, priority: str, spec: SpecialistResult | None, conn, playbook=None) -> None:
     """Escalation is decided by backend rules, using the AI's recommendation as one input."""
     if rules.requires_immediate_escalation(priority):
         reason = f"Critical ({priority}) issue: immediate technician response required."
+    elif playbook and playbook.escalate:
+        reason = f"Matches the {playbook.id.replace('_', ' ')} playbook: a technician is needed."
     elif spec and spec.escalation_recommended:
         reason = spec.escalation_reason[:300] or "The AI recommended human assistance."
     else:

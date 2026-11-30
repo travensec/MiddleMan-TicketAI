@@ -101,7 +101,7 @@ def test_technician_takeover_during_ai_reply_wins(client, monkeypatch):
     monkeypatch.setattr(config, "AI_MODE", "live")
 
     def slow_model(instructions, context, schema, *, allow_search):
-        if schema is TriageResult:  # a technician acts while the AI is still "thinking"
+        if issubclass(schema, TriageResult):  # a technician acts while the AI is still "thinking"
             tid = client.get("/api/tickets").json()[0]["id"]
             client.post(f"/api/tickets/{tid}/claim", json={"technician_id": 1})
             client.patch(f"/api/tickets/{tid}", json={"priority": "P1"})

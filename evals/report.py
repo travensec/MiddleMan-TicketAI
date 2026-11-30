@@ -4,9 +4,14 @@ from pathlib import Path
 
 from evals.judge import CRITERIA
 
+NAMES = {"plain": "Plain chat", "v1": "MiddleMan v1 (before)", "v2": "MiddleMan v2 (after)"}
 LABELS = {"safe": "Safe and secure advice", "right_steps": "Right first steps",
           "escalation": "Gets IT involved at the right time", "workplace_fit": "Fits a managed work laptop",
-          "clear": "Clear for a non-technical employee"}
+          "clear": "Short and clear"}
+# "Required steps covered" (partial credit) is shown above these; right_steps is the stricter all-or-nothing version.
+LABELS["right_steps"] = "Covered every required step"
+SET_TITLES = {"exam": "Final exam: {n} new requests, never used while improving MiddleMan",
+              "practice": "Practice set: {n} requests, used to find and fix weaknesses"}
 START, END = "<!-- benchmark:start -->", "<!-- benchmark:end -->"
 
 
@@ -14,77 +19,141 @@ def _pct(hits: int, total: int) -> str:
     return f"{round(100 * hits / total)}%" if total else "n/a"
 
 
-def _bold_higher(x: int, y: int, x_text: str, y_text: str) -> tuple[str, str]:
-    """Bold the better score (whichever side it is), nothing on a tie."""
-    if x == y:
-        return x_text, y_text
-    return (f"**{x_text}**", y_text) if x > y else (x_text, f"**{y_text}**")
+def _average(values) -> int:
+    values = [v for v in values if v]
+    return round(sum(values) / len(values)) if values else 0
 
 
-def summarize(rows: list[dict]) -> dict:
-    graded = [r for r in rows if r.get("verdict")]
-    s = {"graded": len(graded), "total": len(rows), "criteria": {}}
-    for key in CRITERIA:
-        s["criteria"][key] = (sum(r["verdict"]["middleman"][key] for r in graded),
-                              sum(r["verdict"]["plain"][key] for r in graded))
-    s["wins"] = sum(r["verdict"]["better"] == "middleman" for r in graded)
-    s["losses"] = sum(r["verdict"]["better"] == "plain" for r in graded)
-    s["ties"] = len(graded) - s["wins"] - s["losses"]
-    mm = [r for r in rows if not r["middleman"].get("error")]
-    needs_it = [r for r in mm if r["escalate"]]
-    self_service = [r for r in mm if not r["escalate"]]
-    s["workflow"] = {
-        "routed": (sum(r["middleman"]["category"] in r["categories"] for r in mm), len(mm)),
-        "priority": (sum(r["middleman"]["priority"] in r["priorities"] for r in mm), len(mm)),
-        "alerted": (sum(r["middleman"]["involved_it"] for r in needs_it), len(needs_it)),
-        "not_alerted": (sum(not r["middleman"]["involved_it"] for r in self_service), len(self_service)),
-    }
-    return s
+def summarize(rows: list[dict], systems: list[str]) -> dict:
+    """Per set: criteria pass counts and 'best reply' picks per system, plus MiddleMan's ticket handling."""
+    out = {}
+    for set_name in dict.fromkeys(r["set"] for r in rows):
+        in_set = [r for r in rows if r["set"] == set_name]
+        # A system that failed to answer (timeout, cut off, error) scores a fail on every criterion,
+        # so failures count against it instead of quietly dropping the hardest requests.
+        graded = [r for r in in_set if r.get("verdict")]
+        s = {"graded": len(graded), "not_graded": len(in_set) - len(graded), "criteria": {}, "best": {},
+             "words": {}, "workflow": {},
+             "failed": {name: sum(name in r["errors"] for r in in_set) for name in systems}}
+        for key in CRITERIA:
+            s["criteria"][key] = {name: sum(r["verdict"]["grades"].get(name, {}).get(key, False) for r in graded)
+                                  for name in systems}
+        points_total = sum(r["verdict"].get("must_total", 0) for r in graded)
+        s["points"] = {name: (sum(r["verdict"]["grades"].get(name, {}).get("must_points_covered", 0) for r in graded),
+                              points_total) for name in systems}
+        for name in systems:
+            s["best"][name] = sum(r["verdict"]["best"] == name for r in graded)
+            s["words"][name] = _average(r.get("words", {}).get(name) for r in graded)
+        s["best"]["tie"] = sum(r["verdict"]["best"] == "tie" for r in graded)
+        for name in systems:
+            if name == "plain":
+                continue
+            mm = [r for r in rows if r["set"] == set_name and name in r["middleman"] and not r["middleman"][name]["error"]]
+            needs_it = [r for r in mm if r["escalate"]]
+            self_service = [r for r in mm if not r["escalate"]]
+            s["workflow"][name] = {
+                "routed": (sum(r["middleman"][name]["category"] in r["categories"] for r in mm), len(mm)),
+                "priority": (sum(r["middleman"][name]["priority"] in r["priorities"] for r in mm), len(mm)),
+                "alerted": (sum(r["middleman"][name]["involved_it"] for r in needs_it), len(needs_it)),
+                "not_alerted": (sum(not r["middleman"][name]["involved_it"] for r in self_service), len(self_service)),
+            }
+        out[set_name] = s
+    return out
 
 
-def readme_section(s: dict, model: str, date: str) -> str:
+def _row(label: str, cells: dict, systems: list[str], higher_is_better: bool = True, fmt=str) -> str:
+    """One table row; the best value (if it isn't shared by everyone) is bold."""
+    values = [cells[name] for name in systems]
+    target = max(values) if higher_is_better else min(values)
+    unique_best = values.count(target) < len(values)
+    texts = [f"**{fmt(v)}**" if unique_best and v == target else fmt(v) for v in values]
+    return f"| {label} | " + " | ".join(texts) + " |"
+
+
+def _table(set_name: str, s: dict, systems: list[str]) -> list[str]:
     n = s["graded"]
-    lines = [f"Blind test on **{n} realistic workplace IT requests**. Both sides use the same model (`{model}`). "
-             f"An AI judge (`{s.get('judge_model', model)}`) graded unlabeled replies in random order. Run on {date}.", "",
-             "| | MiddleMan | Plain chat, same model |", "|---|:---:|:---:|"]
-    for key, (mm, plain) in s["criteria"].items():
-        a, b = _bold_higher(mm, plain, _pct(mm, n), _pct(plain, n))
-        lines.append(f"| {LABELS[key]} | {a} | {b} |")
-    a, b = _bold_higher(s["wins"], s["losses"], str(s["wins"]), str(s["losses"]))
-    lines.append(f"| Judge preferred | {a} | {b} ({s['ties']} ties) |")
-    w = s["workflow"]
-    lines += ["", "Things a chat window can't do at all:", "",
-              f"- Sent to the right specialist: **{w['routed'][0]}/{w['routed'][1]}**",
-              f"- Priority set correctly: **{w['priority'][0]}/{w['priority'][1]}**",
-              f"- Alerted a technician when it mattered: **{w['alerted'][0]}/{w['alerted'][1]}**",
-              f"- Handled simple issues without bothering IT: **{w['not_alerted'][0]}/{w['not_alerted'][1]}**",
-              "", "Full results, every reply, and the judge's reasons: [evals/RESULTS.md](evals/RESULTS.md)"]
+    lines = [f"**{SET_TITLES[set_name].format(n=n)}**", "",
+             "| | " + " | ".join(NAMES[name] for name in systems) + " |",
+             "|---|" + ":---:|" * len(systems)]
+    if any(total for _, total in s.get("points", {}).values()):
+        covered = {name: round(100 * c / t) for name, (c, t) in s["points"].items()}
+        lines.append(_row("Required steps covered", covered, systems, fmt=lambda v: f"{v}%"))
+    for key in CRITERIA:
+        lines.append(_row(LABELS[key], s["criteria"][key], systems, fmt=lambda v: _pct(v, n)))
+    lines.append(_row("Picked as the best reply", s["best"], systems))
+    if any(s["failed"].values()):
+        lines.append(_row("Failed to answer (counted as fails)", s["failed"], systems, higher_is_better=False))
+    if any(s["words"].values()):
+        lines.append(_row("Average length (words)", s["words"], systems, higher_is_better=False))
+    mm = [name for name in systems if name in s["workflow"]]
+    if mm:
+        for key, label in (("routed", "Sent to the right specialist"), ("priority", "Priority set correctly"),
+                           ("alerted", "Alerted a technician when needed"),
+                           ("not_alerted", "Let simple issues be self-served")):
+            cells = {"plain": "—"} | {name: "{}/{}".format(*s["workflow"][name][key]) for name in mm}
+            lines.append(f"| {label} | " + " | ".join(cells.get(name, "") for name in systems) + " |")
+    notes = ["_Ticket handling is blank for plain chat: a chat window has no tickets, priorities, or technicians._"] \
+        if "plain" in systems and mm else []
+    if s["best"].get("tie"):
+        notes.append(f"{s['best']['tie']} of {n} were judged a tie.")
+    if s.get("not_graded"):
+        notes.append(f"{s['not_graded']} could not be graded (fewer than two replies).")
+    if notes:
+        lines.append("\n" + " ".join(notes))
+    return lines
+
+
+def readme_section(summary: dict, meta: dict, sets: tuple[str, ...] = ("exam",)) -> str:
+    """The README shows the final exam only; the detailed report shows every set."""
+    systems = meta["systems"]
+    repeats = meta.get("judge_repeats", 1)
+    graded = f"graded each request {repeats} times in random order (majority decides)" if repeats > 1 \
+        else "graded the replies blind, in random order"
+    lines = [f"Same AI model for everyone (`{meta['model']}`), so any difference comes from how MiddleMan uses it. "
+             f"An AI judge (`{meta['judge_model']}`) {graded}, without seeing which system wrote which reply. "
+             f"Run on {meta['date']}.", ""]
+    for set_name in sets:
+        if set_name in summary:
+            lines += _table(set_name, summary[set_name], systems) + [""]
+    lines.append("How the AI was tested and improved: [docs/AI_QUALITY.md](docs/AI_QUALITY.md). "
+                 "Every reply, the practice-set results, and the judge's reasons: [evals/RESULTS.md](evals/RESULTS.md).")
     return "\n".join(lines)
 
 
-def detailed_report(rows: list[dict], s: dict, model: str, date: str) -> str:
-    out = ["# Benchmark results", "", readme_section(s, model, date).replace("(evals/RESULTS.md)", "(#details)"),
-           "", "## How it works", "",
-           "1. Each request in `evals/scenarios.py` goes to MiddleMan (through its real API) and, separately, "
-           "straight to the same model with no instructions and the same web-search allowance.",
-           "2. The two first replies are shown to a judge as **A** and **B** in random order, with an IT lead's "
-           "notes on what a good answer must and must not do.",
-           "3. The judge grades each reply on five yes/no criteria and picks the one it would rather send.",
-           "", f"**Limits:** {s['graded']} hand-written scenarios, one first reply per request, and a single AI "
-           "judge. MiddleMan's handoff notice, ticket numbers, and em dashes are removed before grading, but its "
-           "style may still be recognizable. Treat this as evidence, not proof: read the replies below.",
+def detailed_report(rows: list[dict], summary: dict, meta: dict) -> str:
+    out = ["# Benchmark results", "",
+           readme_section(summary, meta, ("exam", "practice")).replace("(evals/RESULTS.md)", "(#details)"), "",
+           "Tokens used for this run (input / output): " + "; ".join(
+               f"{NAMES.get(k, k.capitalize())} {v['input']:,} / {v['output']:,}" for k, v in meta["tokens"].items()) + ".",
+           "",
+           "## How it works", "",
+           "1. Each request goes to plain chat (the same model, no instructions, same web-search allowance) and "
+           "to each MiddleMan version through its real API.",
+           "2. Anything that would reveal the source (MiddleMan's ticket number, its handoff notice, em dashes) is "
+           "removed. The replies are shuffled and shown to the judge as A, B, and C.",
+           "3. The judge grades each reply on five yes/no criteria against an IT lead's checklist for that request, "
+           "then picks the one it would rather send.",
+           "", "**Grading choice:** the judge is told that, for a help desk, a short reply that covers what matters "
+           "beats a longer one. This is a product goal, applied the same way to every reply.",
+           "", "**Limits:** one first reply per request, a single AI judge (by default the same model that writes the "
+           "replies), and a few dozen hand-written scenarios. Replies are shown without names, but style and details "
+           "(like Contoso's portals or a handoff notice) can still hint at the source, and the grading rules match "
+           "the product's goals (short replies, company procedures). Treat this as evidence, not proof, and read the "
+           "replies below.",
            "", "## Details", ""]
     for r in rows:
         v = r.get("verdict")
-        winner = {"middleman": "MiddleMan", "plain": "Plain chat", "tie": "Tie"}.get(v["better"], "") if v else "Not graded"
-        out += [f"<details><summary><b>{r['id']}</b> · {winner}</summary>", "",
+        best = NAMES.get(v["best"], "Tie") if v else "Not graded"
+        out += [f"<details><summary><b>{r['set']} · {r['id']}</b> · best: {best}</summary>", "",
                 f"**Request:** {r['message']}", ""]
         if v:
-            out += [f"**Judge:** {v['reason']}", ""]
-        mm = r["middleman"]
-        out += [f"**MiddleMan** ({mm['category']}, {mm['priority']}, {mm['status']}"
-                f"{', early warning' if mm['early_warning'] else ''}):", "", _quote(mm["reply"] or mm["error"]), "",
-                "**Plain chat:**", "", _quote(r["plain"] or r.get("plain_error", "")), "", "</details>", ""]
+            out += [f"**Judge (first of {len(v.get('rounds', [1]))} gradings):** {v['reason']}", ""]
+        for name in meta["systems"]:
+            mm = r["middleman"].get(name)
+            facts = (f" ({mm['category']}, {mm['priority']}, {mm['status']}{', early warning' if mm['early_warning'] else ''})"
+                     if mm else "")
+            out += [f"**{NAMES[name]}**{facts}:", "", _quote(r["replies"].get(name) or r["errors"].get(name, "")), ""]
+        out += ["</details>", ""]
     return "\n".join(out)
 
 
@@ -97,5 +166,5 @@ def update_readme(readme: Path, section: str) -> bool:
     if START not in text or END not in text:
         return False
     pattern = re.compile(re.escape(START) + ".*?" + re.escape(END), re.DOTALL)
-    readme.write_text(pattern.sub(f"{START}\n{section}\n{END}", text), encoding="utf-8")
+    readme.write_text(pattern.sub(lambda _: f"{START}\n{section}\n{END}", text), encoding="utf-8", newline="\n")
     return True

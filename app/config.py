@@ -44,6 +44,10 @@ KEY_CONFIGURED = OPENAI_API_KEY not in _PLACEHOLDERS and OPENAI_MODEL not in _PL
 # real key the app falls back to mock mode, so a fresh clone runs with zero setup.
 AI_MODE = "live" if os.getenv("AI_MODE", "live").strip().lower() == "live" and KEY_CONFIGURED else "mock"
 
+# Which assistant to run. 2 (default) adds the style guide, example replies, incident playbooks,
+# and the company knowledge base. 1 is the original, kept so the benchmark can compare the two.
+ASSISTANT_VERSION = 1 if os.getenv("ASSISTANT_VERSION", "2").strip() == "1" else 2
+
 # --- Storage ----------------------------------------------------------------
 DATABASE_PATH = os.getenv("DATABASE_PATH", "middleman.db")
 SEED_DEMO_DATA = _bool("SEED_DEMO_DATA", False)       # example tickets on an empty database

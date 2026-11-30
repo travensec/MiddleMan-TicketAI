@@ -23,7 +23,7 @@ for noisy in ("httpx", "httpx2", "openai"):  # the OpenAI SDK logs through httpx
     logging.getLogger(noisy).setLevel(logging.WARNING)
 log = logging.getLogger("middleman")
 
-STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 CONTENT_SECURITY_POLICY = ("default-src 'self'; img-src 'self' data:; object-src 'none'; "
                            "base-uri 'none'; frame-ancestors 'none'")
 

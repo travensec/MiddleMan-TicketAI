@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.ai.playbooks import PlaybookId
 from app.domain import Category, Priority, Specialist, StepOutcome
 
 
@@ -62,6 +63,17 @@ class SpecialistResult(BaseModel):
                                                      "admin, physical, or specialist work is required.")
     escalation_reason: str = Field(description="Why escalation is recommended, else empty string.")
     suggested_replies: list[str] = _suggested_replies()
+
+
+class TriageResultV2(TriageResult):
+    """Version 2 triage: also picks an incident playbook (app/ai/playbooks.py)."""
+    playbook: PlaybookId = Field(description="The matching playbook id from the list, or 'none'.")
+
+
+class SpecialistResultV2(SpecialistResult):
+    """Version 2 specialist: reports which playbook points its reply covered."""
+    playbook_points_covered: list[int] = Field(
+        description="Numbers of the PLAYBOOK points the reply covers. Empty list if there is no playbook.")
 
 
 class DetailsResult(BaseModel):

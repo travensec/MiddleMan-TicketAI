@@ -198,18 +198,22 @@ app/
   schemas.py         API request bodies
   api/               Routers: requester, technician, general (+ shared deps)
   services/          Use cases: requester, technician, lifecycle, ai_turn, details, views, limits
-  ai/                OpenAI client, prompts, structured output schemas, mock AI, LangGraph workflow
-static/
-  requester.html, technician.html
-  css/               base (design system), requester, technician
-  js/core/           api, dom, markdown, badges, messages, format, statuses, storage, nav, sidebar, mode-badge, toast
-  js/requester/      main, conversation, composer, phrases
-  js/technician/     main, dashboard, archived, ticket-table, feed, drawer, panels, resolve-dialog
-tests/               pytest: requester, technician, AI workflow, limits, benchmark harness
-tests/e2e/           Browser tests (Playwright): both portals, phone layout, no-flicker polling
-evals/               Benchmark: MiddleMan vs. a plain chat window with the same model
-scripts/             record_demo.py: records docs/demo.gif
+  ai/                OpenAI client, prompts, schemas, mock AI, LangGraph workflow, playbooks, knowledge search
+  knowledge/         Contoso IT knowledge base (Markdown articles the specialists look up)
+  static/            The web interface, served by FastAPI
+    requester.html, technician.html
+    css/             base (design system), requester, technician
+    js/core/         api, dom, markdown, badges, messages, format, statuses, storage, nav, sidebar, mode-badge, toast
+    js/requester/    main, conversation, composer, phrases
+    js/technician/   main, dashboard, archived, ticket-table, feed, drawer, panels, resolve-dialog
+tests/               pytest: requester, technician, AI workflow, assistant v2, limits, benchmark harness
+  e2e/               Browser tests (Playwright): both portals, phone layout, no-flicker polling
+evals/               Benchmark: plain chat vs. MiddleMan v1 vs. v2; practice set, independent final exam, results
+docs/                This file, AI_QUALITY.md, the demo GIF, and screenshots
+scripts/             record_demo.py (demo GIF + screenshots), check_openai.py (API key check)
 run.py               One-command local start
+Dockerfile, compose.yaml   Container image and one-command Docker start
+pyproject.toml       Ruff and pytest settings
 ```
 
 ## Recent activity
@@ -280,11 +284,12 @@ All settings live in `.env` (see `.env.example`). The most useful ones:
 | `GLOBAL_DAILY_AI_LIMIT` | 500 | Live AI replies per day across everyone, then simulated replies |
 | `MAX_CONCURRENT_AI_TURNS` | 8 | AI requests in flight at once |
 | `SEED_DEMO_DATA` | false | Insert example tickets on an empty database |
+| `ASSISTANT_VERSION` | 2 | 2 = improved assistant (playbooks, knowledge base, style guide). 1 = the original, for comparison |
 | `TRUST_PROXY_HEADERS` | false | Read the visitor IP from `X-Forwarded-For` (hosting only) |
 
 ## Known limitations
 
-- **No authentication or role enforcement,** by design for the demo. The Technician Portal is open to anyone, so anything typed into the demo is visible to other visitors (the chat page says so).
+- **No authentication or role enforcement,** by design for the demo. The Technician Portal is open to anyone, so anything typed into the demo is visible to other visitors (the header says so).
 - **Simulated identities:** requester identities are chosen from a dropdown.
 - **Polling instead of WebSockets:** updates arrive by polling (every 2–4 seconds).
 - **Single process:** live presence is kept in memory, and SQLite suits one server instance.
@@ -305,6 +310,6 @@ Any Python or Docker host works (a `Dockerfile` is included). Example settings:
 ## Future improvements
 
 - Real authentication and role-based access for production use
-- Internal knowledge base built from past resolutions
+- Grow the knowledge base automatically from resolved tickets
 - WebSocket push updates and technician notifications
 - A managed database for multi-instance hosting

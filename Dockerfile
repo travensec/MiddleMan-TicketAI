@@ -8,7 +8,6 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
-COPY static ./static
 
 # Run as an unprivileged user; the database lives in a volume.
 RUN useradd --create-home appuser && mkdir /data && chown appuser /data

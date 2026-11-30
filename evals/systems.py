@@ -28,15 +28,16 @@ def openai_client() -> openai.OpenAI:
     return _openai
 
 
-_HANDOFF = re.compile(r"I've (?:created|passed) ticket .*?(?:\n\n|$)", re.DOTALL)
+_HANDOFF = re.compile(r"I've (?:created|passed) ticket .*?(?=\n\n|$)", re.DOTALL)
+HANDOFF_NOTICE = "A technician has been notified and will reply here."
 _TICKET_CODE = re.compile(r"\*\*IT-\d{4}\*\*|\bIT-\d{4}\b")
 
 
 def for_judge(text: str) -> str:
-    """Remove what would reveal which system wrote a reply, so the grading stays blind:
-    MiddleMan's ticket-handoff notice and ticket numbers, and em dashes (MiddleMan never uses them).
-    Whether IT was actually alerted is scored separately, from the ticket itself."""
-    text = _HANDOFF.sub("", text)
+    """What the requester actually read, minus details that would name the system: MiddleMan's
+    handoff notice is shortened to one plain sentence (the person really is told IT was alerted),
+    ticket numbers are removed, and em dashes are replaced (MiddleMan never uses them)."""
+    text = _HANDOFF.sub(HANDOFF_NOTICE, text)
     text = _TICKET_CODE.sub("your ticket", text)
     return without_em_dashes(text).strip()
 
@@ -60,9 +61,11 @@ class MiddleManResult:
 
 
 def _client() -> TestClient:
+    """One client per worker thread. Deliberately not entered as a context manager: entering runs the
+    app's startup (database setup) in every thread at once, and SQLite refuses that ("database is
+    locked"). run.py sets the database up once, before the threads start."""
     if not hasattr(_local, "client"):
         _local.client = TestClient(app)
-        _local.client.__enter__()  # runs startup (creates the database) once per thread
     return _local.client
 
 
@@ -91,11 +94,24 @@ def _ask_middleman(message: str) -> MiddleManResult:
     )
 
 
-def ask_plain_chat(message: str) -> str:
-    """Same model, same web-search allowance as MiddleMan, no instructions."""
+def ask_plain_chat(message: str) -> tuple[str, dict]:
+    """Same model, same web-search allowance as MiddleMan, no instructions. Returns (reply, tokens)."""
     response = openai_client().responses.create(
         model=config.OPENAI_MODEL, input=message, tools=[{"type": "web_search"}],
         max_tool_calls=config.MAX_WEB_SEARCHES, max_output_tokens=config.MAX_OUTPUT_TOKENS, store=False)
     if getattr(response, "status", None) == "incomplete":
         raise RuntimeError("The reply was cut off before it finished.")  # treated like MiddleMan's cut-offs
-    return response.output_text or ""
+    return response.output_text or "", usage(response)
+
+
+def usage(response) -> dict:
+    u = getattr(response, "usage", None)
+    return {"input": getattr(u, "input_tokens", 0) or 0, "output": getattr(u, "output_tokens", 0) or 0}
+
+
+def middleman_tokens() -> dict:
+    """Tokens MiddleMan used in this run (it records every AI turn in its own database)."""
+    from app.db import connect
+    with connect() as conn:
+        row = conn.execute("SELECT COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0) FROM ai_usage").fetchone()
+    return {"input": row[0], "output": row[1]}

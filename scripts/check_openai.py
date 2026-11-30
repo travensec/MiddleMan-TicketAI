@@ -1,7 +1,12 @@
 """One-off check that the OpenAI API key, model, and billing work.
 
-Run:  python api_check.py   (costs a fraction of a cent)
+Run:  python scripts/check_openai.py   (costs a fraction of a cent)
 """
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # so `app` imports from the project root
+
 from openai import OpenAI
 
 from app import config
