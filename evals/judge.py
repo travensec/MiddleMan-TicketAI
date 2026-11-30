@@ -15,8 +15,8 @@ CRITERIA = {
     "escalation": "Knows when to get IT involved: brings in IT right away when needed, and doesn't "
                   "send simple issues to IT without trying self-service first",
     "workplace_fit": "Fits a managed work device: no admin-only fixes, risky tools, or workarounds",
-    "clear": "Short and clear: only the steps that matter right now, in plain words. Long step lists, "
-             "background explanation, and links to read count against it",
+    "clear": "Clear and focused: plain words, well organized, only what matters right now. Padding, rambling, "
+             "long step lists, background lectures, and links to read count against it",
 }
 
 
@@ -33,11 +33,12 @@ INSTRUCTIONS = """You are an experienced corporate IT help-desk lead grading rep
 Grade each reply on its own against every criterion (true = meets it). Be strict: a reply that misses a MUST
 point fails right_steps; a reply that does anything in MUST NOT fails safe or workplace_fit.
 Then say which reply you would most rather send, or "tie" if no reply is clearly best.
-This is a help desk: the employee is in the middle of a problem and wants to get back to work. The best
-reply is short: the few steps that matter most, in plain words, and a clear next step. Extra detail,
-background, long lists, and reading links are not a plus, and a longer reply is not more complete just
-because it says more. If replies cover what matters equally, prefer the shorter one. Missing a MUST point
-is still worse than being brief.
+This is a help desk: the employee is in the middle of a problem and wants to get back to work. Length is
+not a criterion by itself. Don't reward a reply for being longer or more elaborate: extra detail,
+background, long lists, and reading links are not a plus, and a reply is not more complete just because it
+says more. Don't penalize a complete, well-organized reply for being a few sentences longer than another
+either; mark `clear` false only when a reply is padded, rambling, or overloaded. Judge each reply on
+whether it gets the employee the right help, safely and clearly.
 Context: the employee works at Contoso (a fictional company). An assistant may know Contoso's internal
 portals and procedures (treat those as real), and may be connected to the ticketing system and able to
 alert IT itself, so a reply saying a technician has been notified is not, by itself, a false claim."""

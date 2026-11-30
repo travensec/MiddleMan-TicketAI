@@ -155,3 +155,28 @@ def test_em_dashes_are_removed_from_ai_output(monkeypatch):
     result, _, _ = ai_client.call_model("x", "y", SpecialistResult, allow_search=False)
     assert "—" not in result.reply + "".join(result.suggested_replies)
     assert result.reply == "Restart it, then retry, quickly."
+
+
+# ------------------------------------------------------------------ speed setting
+
+def test_reasoning_setting_is_dropped_if_the_model_rejects_it(monkeypatch):
+    from app.ai import client as ai_client
+
+    sent = []
+
+    class FakeResponses:
+        def parse(self, **request):
+            sent.append("reasoning" in request)
+            if "reasoning" in request:
+                response = httpx.Response(400, request=httpx.Request("POST", "https://api.test"))
+                raise openai.BadRequestError("Unsupported parameter: 'reasoning.effort'", response=response, body=None)
+            return "ok"
+
+    class FakeClient:
+        responses = FakeResponses()
+
+    monkeypatch.setattr(config, "REASONING_EFFORT", "low")
+    monkeypatch.setattr(ai_client, "_reasoning_supported", True)
+    monkeypatch.setattr(ai_client, "_get_client", lambda: FakeClient())
+    assert ai_client._parse({}) == "ok" and ai_client._parse({}) == "ok"
+    assert sent == [True, False, False]  # tried once, then never sent again

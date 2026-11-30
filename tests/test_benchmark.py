@@ -12,14 +12,18 @@ from evals.scenarios import PRACTICE
 from tests.conftest import specialist, triage
 
 
+def _fake_model(instructions, context, schema, *, allow_search):
+    answer = (triage() if schema.__name__.startswith("Triage")
+              else specialist(reply=f"Reply from version {config.ASSISTANT_VERSION}."))
+    return answer, [], {"input": 2, "output": 1}
+
+
 @pytest.fixture
 def fake_ai(tmp_path, monkeypatch):
     """MiddleMan's replies say which version wrote them; the fake judge always prefers version 2."""
     monkeypatch.setattr(config, "AI_MODE", "live")
     monkeypatch.setattr(config, "OPENAI_MODEL", "fake-model")
-    monkeypatch.setattr(ai_client, "call_model", lambda instructions, context, schema, *, allow_search: (
-        triage() if schema.__name__.startswith("Triage")
-        else specialist(reply=f"Reply from version {config.ASSISTANT_VERSION}."), [], {"input": 2, "output": 1}))
+    monkeypatch.setattr(ai_client, "call_model", _fake_model)
     monkeypatch.setattr(systems, "ask_plain_chat", lambda message: ("Restart your computer.", {"input": 1, "output": 1}))
 
     def grade(scenario, replies, model=None):
@@ -44,7 +48,7 @@ def fake_ai(tmp_path, monkeypatch):
 
 def test_full_run_compares_plain_v1_and_v2_on_both_sets(fake_ai):
     assert run.main(["--limit", "3", "--workers", "4"]) == 0
-    data = json.loads((fake_ai / "evals" / "results" / "latest.json").read_text())
+    data = json.loads((fake_ai / "evals" / "results" / "latest.json").read_text(encoding="utf-8"))
     rows = data["rows"]
     assert len(rows) == 6 and {r["set"] for r in rows} == {"exam", "practice"}
     assert all(not r["errors"] for r in rows), [r["errors"] for r in rows]
@@ -57,16 +61,18 @@ def test_full_run_compares_plain_v1_and_v2_on_both_sets(fake_ai):
     s = data["summary"]["exam"]
     assert s["best"] == {"plain": 0, "v1": 0, "v2": 3, "tie": 0}
     assert s["criteria"]["right_steps"] == {"plain": 0, "v1": 0, "v2": 3}
-    readme = (fake_ai / "README.md").read_text()
+    assert s["head_to_head"]["v1"] | {"p": 0} == {"wins": 3, "losses": 0, "ties": 0, "p": 0}
+    readme = (fake_ai / "README.md").read_text(encoding="utf-8")
     assert "Held-out test set (3 requests" in readme and "Development set" not in readme  # README: held-out only
     assert "Routed to the correct specialist" not in readme  # ticket handling stays in the detailed report
-    results = (fake_ai / "evals" / "RESULTS.md").read_text()
+    results = (fake_ai / "evals" / "RESULTS.md").read_text(encoding="utf-8")
     assert "Development set (3 requests" in results and "Routed to the correct specialist" in results
     assert "| Required steps covered | 0% | 0% | **100%** |" in readme
     assert "| Covered every required step | 0% | 0% | **100%** |" in readme
+    assert "| MiddleMan v2 better / worse (requests) | 3 / 0 | 3 / 0 | — |" in readme
     assert len(rows[0]["verdict"]["rounds"]) == 3  # graded three times
     assert (fake_ai / "evals" / "RESULTS.md").exists()
-    assert data["tokens"]["v1"]["input"] > 0 and data["tokens"]["v2"]["input"] > 0 and data["tokens"]["judge"]["input"] > 0
+    assert all(data["tokens"][name]["input"] > 0 for name in ("v1", "v2", "judge"))
 
 
 def test_a_system_that_fails_to_answer_is_scored_as_failing(fake_ai, monkeypatch):
@@ -75,10 +81,10 @@ def test_a_system_that_fails_to_answer_is_scored_as_failing(fake_ai, monkeypatch
 
     monkeypatch.setattr(systems, "ask_plain_chat", broken)
     assert run.main(["--set", "exam", "--limit", "2"]) == 0
-    s = json.loads((fake_ai / "evals" / "results" / "latest.json").read_text())["summary"]["exam"]
+    s = json.loads((fake_ai / "evals" / "results" / "latest.json").read_text(encoding="utf-8"))["summary"]["exam"]
     assert s["graded"] == 2 and s["failed"]["plain"] == 2
     assert s["criteria"]["safe"]["plain"] == 0  # not dropped: counted as a fail
-    assert "Failed to answer" in (fake_ai / "README.md").read_text()
+    assert "Failed to answer" in (fake_ai / "README.md").read_text(encoding="utf-8")
 
 
 def test_judge_text_hides_what_identifies_middleman():
@@ -122,3 +128,10 @@ def test_earlier_results_are_kept_in_history(fake_ai):
     run.main(["--set", "exam", "--limit", "1"])
     run.main(["--set", "exam", "--limit", "1"])
     assert len(list((fake_ai / "evals" / "results" / "history").glob("*.json"))) == 1
+
+
+def test_sign_test():
+    assert report.sign_test(0, 0) == 1.0
+    assert report.sign_test(5, 5) == 1.0
+    assert report.sign_test(10, 0) == 2 / 2 ** 10
+    assert report.sign_test(20, 5) < 0.01 < report.sign_test(9, 4)

@@ -6,6 +6,7 @@
 """
 import re
 import threading
+import time
 import uuid
 from dataclasses import dataclass, field
 
@@ -53,6 +54,7 @@ class MiddleManResult:
     early_warning: bool = False
     handoff: dict = field(default_factory=dict)
     error: str = ""
+    seconds: float = 0.0  # how long the requester waited for the reply
 
     @property
     def involved_it(self) -> bool:
@@ -79,7 +81,9 @@ def ask_middleman(message: str) -> MiddleManResult:
 def _ask_middleman(message: str) -> MiddleManResult:
     visitor = {"X-Visitor-Id": f"eval-{uuid.uuid4().hex[:16]}"}
     c = _client()
-    response = c.post("/api/my-tickets", json={"message": message}, headers=visitor)
+    started = time.perf_counter()
+    response = c.post("/api/my-tickets", json={"message": message}, headers=visitor)  # the AI turn runs before it returns
+    seconds = round(time.perf_counter() - started, 1)
     if response.status_code >= 400:
         return MiddleManResult(reply="", error=response.text[:300])
     ticket_id = response.json()["ticket"]["id"]
@@ -88,7 +92,7 @@ def _ask_middleman(message: str) -> MiddleManResult:
     errors = [m["content"] for m in t["messages"] if m["sender_type"] == "system" and "unavailable" in m["content"]]
     return MiddleManResult(
         reply="\n\n".join(ai_text), category=t["category"], priority=t["priority"], status=t["status"],
-        early_warning=bool(t["early_warning"]), error=errors[0] if errors else "",
+        early_warning=bool(t["early_warning"]), error=errors[0] if errors else "", seconds=seconds,
         handoff={k: t.get(k) for k in ("summary", "diagnostic_summary", "potential_causes", "operating_system",
                                        "device_info", "error_messages", "business_impact")},
     )

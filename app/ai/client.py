@@ -21,6 +21,7 @@ class AIError(Exception):
 
 
 _client: openai.OpenAI | None = None
+_reasoning_supported = True  # set to False the first time the model rejects the reasoning setting
 
 
 def _get_client() -> openai.OpenAI:
@@ -48,6 +49,19 @@ def _extract_sources(response) -> list[dict]:
     return sources[:5]
 
 
+def _parse(request: dict):
+    """One API call, with the speed setting when the model accepts it."""
+    global _reasoning_supported
+    if config.REASONING_EFFORT and _reasoning_supported:
+        try:
+            return _get_client().responses.parse(**request, reasoning={"effort": config.REASONING_EFFORT})
+        except openai.BadRequestError as exc:
+            if "reasoning" not in str(exc).lower():
+                raise
+            _reasoning_supported = False  # this model doesn't take the setting: stop sending it
+    return _get_client().responses.parse(**request)
+
+
 def call_model(instructions: str, context: str, schema: type[BaseModel], *, allow_search: bool):
     """Send one structured request. Returns (parsed_result, sources, token_usage)."""
     request = dict(
@@ -62,7 +76,7 @@ def call_model(instructions: str, context: str, schema: type[BaseModel], *, allo
         request["tools"] = [{"type": "web_search"}]
         request["max_tool_calls"] = config.MAX_WEB_SEARCHES
     try:
-        response = _get_client().responses.parse(**request)
+        response = _parse(request)
     except openai.AuthenticationError as exc:
         raise AIError("The AI assistant is unavailable: the server's API key was rejected.") from exc
     except openai.RateLimitError as exc:

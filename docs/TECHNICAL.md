@@ -283,6 +283,8 @@ All settings live in `.env` (see `.env.example`). The most useful ones:
 | `DEMO_MESSAGE_LIMIT` | 0 (off) | AI replies per visitor per `DEMO_WINDOW_HOURS` (set 20 for a public demo) |
 | `GLOBAL_DAILY_AI_LIMIT` | 500 | Live AI replies per day across everyone, then simulated replies |
 | `MAX_CONCURRENT_AI_TURNS` | 8 | AI requests in flight at once |
+| `MAX_WEB_SEARCHES` | 1 | Web searches per AI reply (each adds a few seconds; 0 turns search off) |
+| `REASONING_EFFORT` | low | How much the model "thinks" before replying; lower is faster. Empty uses the model's default |
 | `SEED_DEMO_DATA` | false | Insert example tickets on an empty database |
 | `ASSISTANT_VERSION` | 2 | 2 = improved assistant (playbooks, knowledge base, style guide). 1 = the original, for comparison |
 | `TRUST_PROXY_HEADERS` | false | Read the visitor IP from `X-Forwarded-For` (hosting only) |

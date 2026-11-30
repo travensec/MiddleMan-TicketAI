@@ -35,7 +35,10 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "").strip()
 OPENAI_TIMEOUT_SECONDS = _float("OPENAI_TIMEOUT_SECONDS", 25)   # per model call (a turn makes up to 3)
 MAX_OUTPUT_TOKENS = _int("MAX_OUTPUT_TOKENS", 4000)   # includes any reasoning tokens
-MAX_WEB_SEARCHES = _int("MAX_WEB_SEARCHES", 2)        # per AI reply
+MAX_WEB_SEARCHES = _int("MAX_WEB_SEARCHES", 1)        # per AI reply; each search adds several seconds
+# Less model "thinking" means faster replies. "low" suits short help-desk answers; empty = the model's default.
+# If the model doesn't support the setting, the app notices once and stops sending it.
+REASONING_EFFORT = os.getenv("REASONING_EFFORT", "low").strip().lower()
 HISTORY_MESSAGES = _int("HISTORY_MESSAGES", 12)       # recent messages sent to the model
 
 KEY_CONFIGURED = OPENAI_API_KEY not in _PLACEHOLDERS and OPENAI_MODEL not in _PLACEHOLDERS

@@ -1,7 +1,7 @@
-"""Practice set: realistic workplace IT requests, each with what a good help-desk answer must and must not do.
+"""Development set: realistic workplace IT requests, each with what a good help-desk answer must and must not do.
 
 These were used to find weaknesses and improve MiddleMan. The score that counts is the separate
-final exam in evals/exam.py, which was never used while improving it.
+held-out set in evals/exam.py, which was never used while improving it.
 
 `categories` and `priorities` are the answers MiddleMan's triage may give (some issues fit two). `escalate`
 says whether a human from IT needs to get involved right away. The `must` and
@@ -201,4 +201,7 @@ SCENARIOS = [
 ]
 
 
-PRACTICE = SCENARIOS
+# The round 1 held-out scenarios joined the development set once their results were studied.
+from evals.dev_round1 import ROUND1  # noqa: E402
+
+PRACTICE = SCENARIOS + ROUND1

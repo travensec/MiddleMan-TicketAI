@@ -1,7 +1,7 @@
 """Benchmark: plain chat vs. MiddleMan version 1 (before) vs. version 2 (after), graded blind.
 
-    python -m evals.run                      # everything: both sets, all three systems
-    python -m evals.run --set exam           # only the final exam
+    python -m evals.run                      # everything: both sets, every system
+    python -m evals.run --set exam           # only the held-out set
     python -m evals.run --limit 3            # quick, cheap trial (first 3 of each set)
     python -m evals.run --versions 2         # plain chat vs. version 2 only
     python -m evals.run --no-readme          # don't touch README.md
@@ -14,6 +14,7 @@ import json
 import random
 import sys
 import tempfile
+import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
@@ -37,7 +38,9 @@ def _base_row(scenario: Scenario, set_name: str) -> dict:
 
 def ask_plain(row: dict) -> dict:
     try:
+        started = time.perf_counter()
         row["replies"]["plain"], row.setdefault("tokens", {})["plain"] = systems.ask_plain_chat(row["message"])
+        row.setdefault("seconds", {})["plain"] = round(time.perf_counter() - started, 1)
     except Exception as exc:  # report it and keep going
         row["errors"]["plain"] = f"{type(exc).__name__}: {exc}"[:300]
     return row
@@ -47,6 +50,7 @@ def ask_middleman(row: dict, version: int) -> dict:
     result = systems.ask_middleman(row["message"])
     key = f"v{version}"
     row["middleman"][key] = {**dataclasses.asdict(result), "involved_it": result.involved_it}
+    row.setdefault("seconds", {})[key] = result.seconds
     if result.error or not result.reply:
         row["errors"][key] = result.error or "No reply."
     else:
@@ -115,7 +119,7 @@ def main(argv=None) -> int:
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--no-readme", action="store_true")
     args = parser.parse_args(argv)
-    versions = [int(v) for v in args.versions.split(",") if v.strip() in ("1", "2")]
+    versions = sorted({int(v) for v in args.versions.split(",") if v.strip() in ("1", "2")})
 
     if config.AI_MODE != "live":
         print("The benchmark needs the real AI. Add OPENAI_API_KEY and OPENAI_MODEL to .env, then run it again.")
@@ -183,12 +187,13 @@ def main(argv=None) -> int:
     checkpoint.unlink(missing_ok=True)
     (ROOT / "evals" / "RESULTS.md").write_text(report.detailed_report(rows, s, meta), encoding="utf-8", newline="\n")
     section = report.readme_section(s, meta)
-    readme_updated = not args.no_readme and report.update_readme(ROOT / "README.md", section)
+    readme_updated = not args.no_readme and "exam" in s and report.update_readme(ROOT / "README.md", section)
+    printed = section if "exam" in s else report.readme_section(s, meta, ("practice",))
 
     for row in rows:
         best = row.get("verdict", {}).get("best") or "; ".join(f"{k}: {v[:60]}" for k, v in row["errors"].items())
         print(f"  {row['set']:<9}{row['id']:<36}{best}")
-    print("\n" + section)
+    print("\n" + printed)
     print("\nTokens (input / output): " + "; ".join(f"{k} {v['input']:,} / {v['output']:,}" for k, v in tokens.items()))
     if readme_updated:
         print("README.md updated.")
