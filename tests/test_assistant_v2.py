@@ -13,7 +13,8 @@ def v2_triage(**overrides) -> TriageResultV2:
 
 
 def v2_specialist(**overrides) -> SpecialistResultV2:
-    return SpecialistResultV2(**{**specialist().model_dump(), "playbook_points_covered": [], **overrides})
+    return SpecialistResultV2(**{**specialist().model_dump(), "playbook_points_covered": [],
+                                 "playbook_points_not_applicable": [], **overrides})
 
 
 @pytest.fixture
@@ -110,3 +111,17 @@ def test_a_known_incident_gets_a_specialist_even_when_the_category_is_unclear(cl
     model["answers"]["specialist"] = v2_specialist(playbook_points_covered=[1, 2, 3])
     d = detail(client, new_ticket(client, "There's smoke coming out of it").json()["ticket"]["id"])
     assert "specialist" in model["instructions"] and d["category"] == "hardware" and d["status"] == "Escalated"
+
+
+def test_points_that_dont_fit_the_situation_are_not_forced_in():
+    hazard = playbooks.get("physical_hazard")
+    reply = playbooks.complete_reply("Stay away from the wet rack.", hazard, covered=[], not_applicable=[1])
+    assert hazard.must_say[0] not in reply and hazard.must_say[1] in reply
+
+
+def test_v2_writes_plain_steps_for_non_technical_staff(client, model):
+    model["answers"]["triage"] = v2_triage()
+    model["answers"]["specialist"] = v2_specialist()
+    new_ticket(client, "Wi-Fi connected but nothing loads")
+    text = model["instructions"]["specialist"]
+    assert "Test-NetConnection" not in text and "non-technical employee" in text

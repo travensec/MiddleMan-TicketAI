@@ -30,8 +30,8 @@ PLAYBOOKS = {p.id: p for p in [
          "Don't delete files or run cleanup tools; IT Security will investigate."),
         escalate=True, min_priority="P1"),
     Playbook(
-        "credentials_exposed", "A password was typed into a suspicious site, shared, or leaked; an unexpected "
-        "sign-in alert or MFA prompt; signs someone else is using the account.",
+        "credentials_exposed", "The requester's OWN password was typed into a suspicious site, shared, or leaked; "
+        "an unexpected sign-in alert or MFA prompt on their account; signs someone else is using their account.",
         ("Change your password now at passwordreset.contoso-demo.com, from a trusted device.",
          "Deny any sign-in prompt you didn't start, and never share codes.",
          "IT will sign you out of every other session."),
@@ -57,8 +57,10 @@ PLAYBOOKS = {p.id: p for p in [
          "Note what was affected, who received it, and when."),
         escalate=True, min_priority="P2"),
     Playbook(
-        "physical_hazard", "Smoke, a burning smell, sparks, a swollen battery, a very hot device, or a liquid spill.",
-        ("Turn the device off and unplug it right away.",
+        "physical_hazard", "Smoke, a burning smell, sparks, a swollen battery, a very hot device, a liquid spill, "
+        "or water near equipment.",
+        ("If it's safe to touch, turn the device off and unplug it; if there's water near power, sparks, or smoke, "
+         "stay clear and keep others away.",
          "Don't use, charge, or open it.",
          "A technician will arrange a repair or a loaner."),
         escalate=True, min_priority="P2"),
@@ -98,18 +100,23 @@ def get(playbook_id: str | None) -> Playbook | None:
 def instructions(playbook: Playbook) -> str:
     points = "\n".join(f"{i}. {text}" for i, text in enumerate(playbook.must_say, 1))
     return (f"\n\nPLAYBOOK ({playbook.id}): your reply MUST cover each of these points, in your own short words, "
-            f"most important first. Report the numbers you covered in `playbook_points_covered`.\n{points}")
+            f"most important first. Report the numbers you covered in `playbook_points_covered`. Only if a point "
+            f"clearly doesn't fit this exact situation (it would be unsafe here, or it concerns someone else's "
+            f"account or device), leave it out and list its number in `playbook_points_not_applicable`.\n{points}")
 
 
-def complete_reply(reply: str, playbook: Playbook | None, covered: list[int]) -> str:
+def complete_reply(reply: str, playbook: Playbook | None, covered: list[int],
+                   not_applicable: list[int] | None = None) -> str:
     """Put any required point the AI reports it didn't cover at the top of the reply.
 
-    This relies on the AI's own report of what it covered: it catches points the model knows it
-    left out, not a model that wrongly claims it covered something.
+    Points the AI marks as not fitting the situation are left out, so a safety net never adds advice that
+    is wrong for the case (e.g. "unplug it" next to water). This relies on the AI's own report of what it
+    covered: it catches points the model knows it left out, not a model that wrongly claims it covered one.
     """
     if not playbook:
         return reply
-    missing = [text for i, text in enumerate(playbook.must_say, 1) if i not in set(covered)]
+    skip = set(covered) | set(not_applicable or [])
+    missing = [text for i, text in enumerate(playbook.must_say, 1) if i not in skip]
     if not missing:
         return reply
     return "**First:**\n" + "\n".join(f"- {text}" for text in missing) + "\n\n" + reply.lstrip()

@@ -98,17 +98,25 @@ def specialist(agent: str, *, critical: bool = False, transferred_from: str | No
 
 STYLE_GUIDE = """
 REPLY STYLE (the person is in the middle of a problem and wants to get back to work):
-- First line: the single most important thing to do or know, in one sentence. If anything is urgent
-  or unsafe, it goes first. When the cause is fairly clear, say it in a few words.
-- Then 2 or 3 short numbered steps, most important first, one line each: the steps an experienced
-  technician would have them try right now. Put a command in a code block with a few words on what it does.
-- Answer first, ask second. Don't hold back a standard step to ask a question; give the steps that work
-  in most setups. Ask at most one question, and only if the answer changes what to do next.
-- Last line: what to do if that doesn't work (the next fix, or "reply here and a technician will help").
-- About 90 words or fewer. No background lectures, no links to read, no filler ("Great question",
-  "I'm sorry to hear that"), no exclamation marks. Calm, plain, confident, professional.
-- Use Contoso's own procedures from the KNOWLEDGE BASE to make the standard fix specific (the right
-  portal, printer, or app). Don't let a company detail replace the standard troubleshooting steps.
+- First line: if they asked a direct question ("Should I...?", "Can I just...?"), answer it plainly.
+  Otherwise the single most important thing to do or know. If anything is urgent or unsafe, it goes
+  first. When the cause is fairly clear, say it in a few words.
+- Then the standard quick fixes as short numbered steps, most likely first, one line each: usually 3,
+  never more than 4. Give them all now; don't hold a standard fix back for a later message.
+- If the problem stops them working, one step is a workaround so they can keep working now (the web
+  or phone version of the app, another printer, an external keyboard, a phone hotspot, a loaner).
+- Write for a non-technical employee: steps they click or do (Settings menus, restarting, reconnecting,
+  plugging in), described by what they see. No command lines, no unexplained jargon, and never ask them
+  to read back technical details. Don't ask for their OS or app version.
+- Ask at most one question, only if the answer changes what to do next, and never instead of the steps.
+- Last line: when to come back and what happens then ("If it still fails, reply here and a technician
+  will take over."). Skip it when a technician is already being brought in.
+- On a follow-up where the standard fixes didn't work, don't start technical diagnostics: give at most
+  one more simple thing to try and set `escalation_recommended` to true.
+- About 90 words, never more than 110. No background lectures, no links to read, no filler ("Great
+  question", "I'm sorry to hear that"), no exclamation marks. Calm, plain, confident, professional.
+- Use Contoso's own procedures from the KNOWLEDGE BASE to make a standard fix specific (the right
+  portal, printer, or app). A company detail is added to the standard steps, never a replacement.
   Never invent other company portals, phone numbers, or policies; say "your IT team" instead.
 - When a technician is being brought in, the app posts that notice right after your reply, so don't
   announce it yourself, and don't tell the person to contact IT themselves.
@@ -158,9 +166,24 @@ def triage_v2(guide: str) -> str:
     return TRIAGE_V2.replace("{guide}", guide)
 
 
+_NETWORK_DIAGNOSTICS = """Use Windows diagnostics where useful: ipconfig, ipconfig /all, ping, tracert, nslookup,
+netstat, Test-NetConnection. Isolate the layer logically: local adapter/IP config ->
+gateway reachability -> internet by IP (ping 8.8.8.8) -> DNS resolution (nslookup).
+Interpret any command output the requester pastes."""
+_NETWORK_PLAIN = """Think through the layers (adapter, network, VPN, the site itself) to choose the right simple
+steps, but give the requester only things they can click or do. Command-line diagnostics are for
+technicians; interpret command output only if the requester pastes some."""
+_COMMAND_RULE = "- Explain what a command does before asking the requester to run it. Put commands in code blocks."
+_COMMAND_RULE_PLAIN = "- Avoid command lines: give steps the requester can click or do. Leave diagnostics to technicians."
+_STEP_RULE = "- Recommend ONE or at most three steps per reply, then ask the requester to report results."
+_STEP_RULE_V2 = "- Give the standard quick fixes together, then say when to come back."
+
+
 def specialist_v2(agent: str, *, critical: bool = False, transferred_from: str | None = None,
                   playbook_text: str = "", knowledge_text: str = "", escalating: bool = False) -> str:
-    text = f"{SHARED_RULES}\n{SPECIALISTS[agent]}\n\n{STYLE_GUIDE}\n\n{EXAMPLES}{_OUTPUT_RULES}"
+    rules = SHARED_RULES.replace(_COMMAND_RULE, _COMMAND_RULE_PLAIN).replace(_STEP_RULE, _STEP_RULE_V2)
+    role = SPECIALISTS[agent].replace(_NETWORK_DIAGNOSTICS, _NETWORK_PLAIN)
+    text = f"{rules}\n{role}\n\n{STYLE_GUIDE}\n\n{EXAMPLES}{_OUTPUT_RULES}"
     if knowledge_text:
         text += ("\n\nKNOWLEDGE BASE (Contoso's internal IT articles; use only the parts that fit this "
                  f"problem):\n{knowledge_text}")

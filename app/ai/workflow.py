@@ -106,7 +106,8 @@ def specialist_node(state: WorkflowState) -> dict:
     result, sources, used = client.call_model(instructions, state["context"], schema,
                                               allow_search=transferred_from is None)
     if playbook:  # the app guarantees every required safety point reaches the requester
-        reply = playbooks.complete_reply(result.reply, playbook, getattr(result, "playbook_points_covered", []))
+        reply = playbooks.complete_reply(result.reply, playbook, getattr(result, "playbook_points_covered", []),
+                                          getattr(result, "playbook_points_not_applicable", []))
         result = result.model_copy(update={"reply": reply})
     return {**update, "result": result, "sources": (state.get("sources") or []) + sources,
             "tokens": _with_tokens(state, used)}

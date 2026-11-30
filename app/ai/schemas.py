@@ -74,6 +74,9 @@ class SpecialistResultV2(SpecialistResult):
     """Version 2 specialist: reports which playbook points its reply covered."""
     playbook_points_covered: list[int] = Field(
         description="Numbers of the PLAYBOOK points the reply covers. Empty list if there is no playbook.")
+    playbook_points_not_applicable: list[int] = Field(
+        description="Numbers of PLAYBOOK points left out because they clearly don't fit this situation (they "
+                    "would be unsafe here, or concern someone else's account or device). Usually empty.")
 
 
 class DetailsResult(BaseModel):
