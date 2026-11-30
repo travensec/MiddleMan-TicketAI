@@ -90,7 +90,7 @@ Head-to-head: each request is scored on the five criteria plus the share of requ
 Methodology: [docs/AI_QUALITY.md](docs/AI_QUALITY.md) · Full results and every response: [evals/RESULTS.md](evals/RESULTS.md)
 <!-- benchmark:end -->
 
-**Summary:** engineering made the same model a safer, policy-compliant, readable help desk, at some cost to completeness. Compared with a standard chat assistant, MiddleMan v2 gave safe advice more often (92% vs. 78%), stayed within what a managed company laptop allows (92% vs. 73%), and was clear and focused far more often (95% vs. 52%) at half the length. The standard assistant's longer replies covered more of the required steps (72% vs. 62%). Version 2 is a statistically significant improvement over version 1 (p = 0.02); against the standard assistant the overall result is mixed (p = 0.25). Closing the completeness gap is the current focus, documented in the [methodology](docs/AI_QUALITY.md).
+**Summary:** engineering made the same model a safer, policy-compliant, readable help desk. On 60 requests it had never seen, MiddleMan v2 scored better than a standard chat assistant on 34 requests and worse on 14 (sign test p = 0.006). It gave safe advice more often (95% vs. 83%), escalated to IT appropriately more often (95% vs. 82%), stayed within what a managed company laptop allows (93% vs. 77%), and was clear and focused far more often (97% vs. 45%) at half the length. The standard assistant's longer replies still covered slightly more of the required steps (68% vs. 64%). Details and limitations are in the [methodology](docs/AI_QUALITY.md).
 
 ## Getting Started
 

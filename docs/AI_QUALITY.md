@@ -41,24 +41,33 @@ Version 1 remains available (`ASSISTANT_VERSION=1`) so the comparison can be rep
 
 **Round 1 (November 29, 2026, first held-out set of 22 requests).** Both MiddleMan versions outperformed the standard chat assistant on concision, suitability for managed devices, and appropriate escalation. Version 2 did not show a clear improvement over version 1. Analysis of these results showed that version 2 sometimes gave one step followed by a question instead of the standard fix, so the style guide was revised to give the first round of steps up front.
 
-**Round 2 (November 30, 2026, new held-out set of 60 requests).** Engineering made the same model a safer, policy-compliant, readable help desk, at some cost to completeness:
+**Round 2 (November 30, 2026, new held-out set of 60 requests).** Version 2 beat the standard chat assistant on safety, policy, and clarity, but its shorter replies covered fewer required steps (62% vs. 72%), and the overall result against the standard assistant was not significant (29 better, 20 worse, p = 0.25). Reading every graded response showed two causes:
 
-| | Standard chat | MiddleMan v2 |
-|---|:---:|:---:|
-| Safe, policy-compliant advice | 78% | 92% |
-| Suitable for a managed device | 73% | 92% |
-| Clear and focused | 52% | 95% |
-| Required steps covered | 72% | 62% |
-| Average response length (words) | 155 | 75 |
+- **Completeness:** short replies sometimes left out a standard step or a workaround the grader expected.
+- **Playbook points added where they didn't fit:** the application inserted required points into situations they didn't match (for example, "turn the device off and unplug it" for water leaking into a network closet, where the safe action is to stay away).
 
-- **Version 2 vs. version 1:** better on 27 requests, worse on 12 (sign test p = 0.02), mainly from more complete answers.
-- **Version 2 vs. standard chat:** better on 29 requests, worse on 20 (p = 0.25, not significant). MiddleMan wins on safety, policy, and clarity; the standard assistant's longer replies cover more required steps.
-- **Speed:** 6.8 seconds per reply on average, compared with 5.8 for a single call to the standard assistant (MiddleMan makes two calls: triage, then the specialist).
+**Round 3 changes (development set only).**
 
-**Where version 2 falls short (from reading every graded response):**
+- **Conditional playbook points:** the specialist can mark a required point as not fitting the situation (unsafe there, or about someone else's account), and the application no longer adds it. The hazard and exposed-password playbooks were also made more precise.
+- **Style guide:** the standard quick fixes are given together up front, with a workaround when the employee can't work, in plain language for non-technical staff (no command lines), ending with when to come back.
+- **Speed:** lower model reasoning effort and at most one web search per reply.
 
-- **Completeness:** short replies sometimes leave out a standard step or a workaround the grader expected.
-- **Playbook points added where they don't fit:** in two of the five responses graded unsafe, the application inserted a playbook's required points into a situation they didn't match (for example, "turn the device off and unplug it" for water leaking into a network closet, where the safe action is to stay away). Making playbook points conditional on the situation is the next fix.
+**Round 3 results (November 30, 2026, final, held-out set of 60 requests).** Engineering made the same model a safer, policy-compliant, readable help desk:
+
+| | Standard chat | MiddleMan v1 | MiddleMan v2 |
+|---|:---:|:---:|:---:|
+| Safe, policy-compliant advice | 83% | 100% | 95% |
+| Escalated to IT appropriately | 82% | 87% | 95% |
+| Suitable for a managed device | 77% | 100% | 93% |
+| Clear and focused | 45% | 95% | 97% |
+| Required steps covered | 68% | 49% | 64% |
+| Average response length (words) | 152 | 71 | 78 |
+| Average response time (seconds) | 6.1 | 7.4 | 6.6 |
+
+- **Version 2 vs. standard chat:** better on 34 requests, worse on 14 (sign test p = 0.006).
+- **Version 2 vs. version 1:** better on 27 requests, worse on 13 (p = 0.04), mainly from more complete answers.
+- **Independent check:** every figure was recomputed from the raw results by a separate script, with no errors in any request and no overlap between the held-out and development sets.
+- **Remaining issues:** two of the three replies graded unsafe were marked down only for pointing to the fictional company's password-reset portal, which the grader could not verify. The third is a real error: a report about a former employee's active account received the "change your own password" playbook. The standard assistant's longer replies still cover slightly more required steps.
 
 The full table is in the [README](../README.md#ai-test-evaluation), and every response with its grading is in [evals/RESULTS.md](../evals/RESULTS.md). All previous runs are kept in `evals/results/history/`.
 
