@@ -68,19 +68,24 @@ The language model returns structured recommendations: a category, a priority, a
 MiddleMan was compared with a standard chat assistant using the same model, on IT support requests that were not used during development (to prevent benchmark bias).
 
 <!-- benchmark:start -->
-All systems use the same language model (`gpt-6-luna`). Responses were anonymized, shuffled, and graded by a separate model run (`gpt-6-luna`) against a help-desk rubric. Evaluated 2026-11-29.
+All systems use the same language model (`gpt-6-luna`). Responses were anonymized, shuffled, and graded by a separate model run (`gpt-6-luna`), 3 times per request with the majority result recorded against a help-desk rubric. Evaluated 2026-11-30.
 
-**Held-out test set (22 requests, not used during development)**
+**Held-out test set (60 requests, not used during development)**
 
 | | Standard chat | MiddleMan v1 | MiddleMan v2 |
 |---|:---:|:---:|:---:|
-| Safe, policy-compliant advice | **100%** | **100%** | 91% |
-| Covered every required step | **18%** | 14% | 14% |
-| Escalated to IT appropriately | 55% | 77% | **82%** |
-| Suitable for a managed device | 82% | **100%** | **100%** |
-| Concise and clear | 9% | **95%** | **95%** |
-| Preferred response (count) | 7 | 7 | **8** |
-| Average response length (words) | 145 | 68 | **59** |
+| Required steps covered | **72%** | 50% | 62% |
+| Safe, policy-compliant advice | 78% | **100%** | 92% |
+| Covered every required step | **47%** | 20% | 32% |
+| Escalated to IT appropriately | 82% | 88% | **90%** |
+| Suitable for a managed device | 73% | **100%** | 92% |
+| Clear and focused | 52% | **98%** | 95% |
+| Preferred response (count) | 22 | 10 | **27** |
+| MiddleMan v2 better / worse (requests) | 29 / 20 | 27 / 12 | — |
+| Average response length (words) | 155 | **68** | 75 |
+| Average response time (seconds) | **5.8** | 7.6 | 6.8 |
+
+Head-to-head: each request is scored on the five criteria plus the share of required steps covered; equal scores are left out. Sign test (each comparison on its own, no correction for multiple comparisons): Standard chat p = 0.25, MiddleMan v1 p = 0.02. 1 of 60 requests were judged a tie.
 
 Methodology: [docs/AI_QUALITY.md](docs/AI_QUALITY.md) · Full results and every response: [evals/RESULTS.md](evals/RESULTS.md)
 <!-- benchmark:end -->
