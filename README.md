@@ -18,15 +18,15 @@
 
 ## Overview
 
-MiddleMan is an IT support platform built as a portfolio project. Employees describe a technical problem in a chat, and AI agents classify the request and suggest troubleshooting steps. Issues that need a person are escalated to a technician portal together with the conversation, the device and error details, and the AI's diagnosis.
+MiddleMan is an IT support platform built as a demo project. Employees describe a technical problem in a chat, and AI agents classify the request and suggest troubleshooting steps. Issues that need a person are escalated to a technician portal together with the conversation, the device/error details, and the AI's own diagnosis/
 
 ## Features
 
 **Employee portal**
 
-- Chat-based support from a networking, software, hardware, or security specialist agent
-- Escalation to a technician at any time, with the full conversation attached
-- Technician replies delivered in the same conversation
+- Chat-based support triaged to a networking, software, hardware, or security specialist AI agent
+- Escalation to a technician at any time, with in-depth details forwarded to the ticket
+- Technician replies delivered in the same conversation box
 
 **Technician portal**
 
@@ -37,9 +37,8 @@ MiddleMan is an IT support platform built as a portfolio project. Employees desc
 | Employee chat | Technician dashboard |
 |:---:|:---:|
 | ![Employee chat](docs/images/employee-chat.png) | ![Technician dashboard](docs/images/technician-dashboard.png) |
-| **Ticket view** | **Mobile layout** |
-| ![Ticket view](docs/images/ticket-detail.png) | ![Mobile layout](docs/images/mobile.png) |
-
+| **Ticket view**  |
+| ![Ticket view](docs/images/ticket-detail.png) | 
 ## Architecture
 
 ```mermaid
@@ -53,7 +52,7 @@ flowchart LR
     Q --> H[Technician replies in the chat]
 ```
 
-The language model returns structured recommendations: a category, a priority, a response, and troubleshooting steps. Final decisions on priority, escalation, and ticket status are made by application rules, which also apply incident playbooks for situations such as malware or a lost device.
+The language model returns structured recommendations: a category, a priority, a response, and troubleshooting steps. Final decisions on priority, escalation, and ticket status are made by application rules, which also apply incident playbooks for specific reoccuring/important situations such as potential malware or a broken hardware.
 
 ## Technical Overview
 
@@ -62,12 +61,11 @@ The language model returns structured recommendations: a category, a priority, a
 | AI workflow | LangGraph workflow with a triage agent and four specialist agents, using the OpenAI Responses API with structured output |
 | Knowledge base | Internal IT articles retrieved by keyword search and provided to the specialist agents |
 | Backend | Python, FastAPI, SQLite |
-| Frontend | HTML, CSS, and JavaScript, with a responsive mobile layout |
-| Testing and deployment | pytest, Playwright, GitHub Actions, Docker |
+| Frontend | HTML, CSS, and JavaScript |
 
-## AI Evaluation
+## AI Test-Evaluation
 
-MiddleMan was compared with a standard chat assistant using the same model, on IT support requests that were not used during development.
+MiddleMan was compared with a standard chat assistant using the same model, on IT support requests that were not used during development (to prevent benchmark bias).
 
 <!-- benchmark:start -->
 All systems use the same language model (`gpt-6-luna`). Responses were anonymized, shuffled, and graded by a separate model run (`gpt-6-luna`) against a help-desk rubric. Evaluated 2026-11-29.
