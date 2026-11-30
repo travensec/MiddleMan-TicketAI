@@ -10,7 +10,7 @@
 ![LangGraph](https://img.shields.io/badge/LangGraph-1C3C3C)
 ![OpenAI](https://img.shields.io/badge/OpenAI_API-412991?logo=openai&logoColor=white)
 
-[Overview](#overview) · [Features](#features) · [Architecture](#architecture) · [Evaluation](#ai-evaluation) · [Getting Started](#getting-started)
+[Overview](#overview) · [Features](#features) · [Architecture](#architecture) · [Evaluation](#ai-test-evaluation) · [Getting Started](#getting-started)
 
 ![Demo of an employee reporting a VPN issue, the AI responding, and a technician claiming the ticket and replying](docs/demo.gif)
 
