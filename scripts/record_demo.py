@@ -7,9 +7,10 @@ Needs the dev requirements (pip install -r requirements-dev.txt) and
 `python -m playwright install chromium`. It starts its own server on a spare port with a
 throwaway database, so your real tickets are never touched.
 
-How it stays smooth: Chromium's screencast sends a frame whenever the page changes, so typing,
-scrolling, and the pointer moving are captured at up to FPS frames per second, while a still
-screen costs nothing. Waiting for the AI is sped up, so the GIF never shows long dead time.
+How it stays natural: Chromium's screencast sends a frame whenever the page changes, so typing,
+scrolling, and the pointer are captured at real speed (up to FPS frames per second). Waiting for
+the AI is shown at real speed for a moment, then cut, like an edit in a screen recording, so the
+GIF has no dead time but nothing is ever sped up.
 """
 import argparse
 import asyncio
@@ -33,7 +34,7 @@ SHOTS = ROOT / "docs" / "images"
 VIEWPORT = {"width": 1280, "height": 760}
 GIF_WIDTH = 1000
 FPS = 20                 # frames per second, at most
-WAIT_SECONDS = 1.2       # any wait for the AI is shown at this length
+WAIT_SHOWN = 1.5         # seconds of any AI wait kept in the GIF (at real speed); the rest is cut
 END_HOLD_MS = 3500       # rest on the last frame before the GIF loops
 
 ISSUE = "My VPN keeps disconnecting on Windows 11 with error 809. I'm on my Dell Latitude 5440 at home."
@@ -68,16 +69,16 @@ def start_server(port: int, simulated: bool) -> subprocess.Popen:
 # ---------------------------------------------------------------- recording
 
 class Recorder:
-    """Collects screencast frames on a playback clock. Frames that arrive while `waiting` is set
-    (the AI is thinking) advance the clock only a little, so long waits play back quickly."""
-
-    WAIT_SPEEDUP = 0.12  # a 10-second AI wait plays back in about 1.2 seconds
+    """Collects screencast frames on a playback clock that always runs at real speed.
+    While `waiting` is set (the AI is thinking), only the first WAIT_SHOWN seconds are kept;
+    later frames are dropped and the clock pauses, which plays back as a clean cut."""
 
     def __init__(self):
         self.frames: list[tuple[float, bytes]] = []  # (playback seconds, jpeg)
         self.clock = 0.0
         self.last_real = None
         self.waiting = False
+        self.wait_started = None
 
     async def attach(self, page):
         self.cdp = await page.context.new_cdp_session(page)
@@ -88,9 +89,15 @@ class Recorder:
     async def _frame(self, frame):
         await self.cdp.send("Page.screencastFrameAck", {"sessionId": frame["sessionId"]})
         now = frame["metadata"]["timestamp"]
+        if self.waiting:
+            self.wait_started = self.wait_started or now
+            if now - self.wait_started > WAIT_SHOWN:  # cut: drop the frame and pause the clock
+                self.last_real = now
+                return
+        else:
+            self.wait_started = None
         if self.last_real is not None:
-            gap = now - self.last_real
-            self.clock += gap * self.WAIT_SPEEDUP if self.waiting else gap
+            self.clock += min(now - self.last_real, 4.0)  # never hold one frame longer than a few seconds
         self.last_real = now
         self.frames.append((self.clock, base64.b64decode(frame["data"])))
 
@@ -126,11 +133,19 @@ class Recorder:
 
 OVERLAY_JS = """() => {
   if (document.getElementById('demo-pointer')) return;
-  const p = document.createElement('div'); p.id = 'demo-pointer';
-  Object.assign(p.style, {position: 'fixed', left: '640px', top: '420px', width: '18px', height: '18px',
-    margin: '-9px 0 0 -9px', borderRadius: '50%', background: 'rgba(37, 99, 235, .35)',
-    border: '2px solid #2563eb', zIndex: 10000, pointerEvents: 'none',
-    transition: 'left .6s cubic-bezier(.4,0,.2,1), top .6s cubic-bezier(.4,0,.2,1), transform .15s'});
+  // A standard arrow cursor (black with a white outline), tip at the pointer position.
+  const ns = 'http://www.w3.org/2000/svg';
+  const p = document.createElementNS(ns, 'svg'); p.id = 'demo-pointer';
+  p.setAttribute('width', '22'); p.setAttribute('height', '28'); p.setAttribute('viewBox', '0 0 22 28');
+  const arrow = document.createElementNS(ns, 'path');
+  arrow.setAttribute('d', 'M2 2 L2 22 L7.5 16.8 L11.2 25.5 L14.6 24 L10.9 15.4 L18.5 15.4 Z');
+  arrow.setAttribute('fill', '#111827'); arrow.setAttribute('stroke', '#ffffff');
+  arrow.setAttribute('stroke-width', '1.6'); arrow.setAttribute('stroke-linejoin', 'round');
+  p.appendChild(arrow);
+  Object.assign(p.style, {position: 'fixed', left: '640px', top: '420px', margin: '-2px 0 0 -2px',
+    zIndex: 10000, pointerEvents: 'none', transformOrigin: '2px 2px',
+    filter: 'drop-shadow(0 1px 1.5px rgba(0,0,0,.35))',
+    transition: 'left .85s ease-in-out, top .85s ease-in-out, transform .12s ease-out'});
   const c = document.createElement('div'); c.id = 'demo-caption';
   Object.assign(c.style, {position: 'fixed', left: '50%', bottom: '18px', transform: 'translateX(-50%)',
     background: 'rgba(15, 23, 42, .94)', color: '#fff', padding: '10px 20px', borderRadius: '999px',
@@ -170,21 +185,21 @@ class Director:
         box = await locator.bounding_box()
         self.pointer = [box["x"] + box["width"] / 2, box["y"] + box["height"] / 2]
         await self.page.evaluate(MOVE_JS, self.pointer)
-        await self.pause(0.7)
+        await self.pause(1.0)
 
     async def click(self, locator):
         await self.point(locator)
-        await self.page.evaluate("() => document.getElementById('demo-pointer').style.transform = 'scale(.7)'")
+        await self.page.evaluate("() => document.getElementById('demo-pointer').style.transform = 'scale(.88)'")
         await locator.click()
-        await self.pause(0.15)
+        await self.pause(0.18)
         await self.page.evaluate("() => document.getElementById('demo-pointer').style.transform = ''")
 
-    async def type(self, locator, text: str, delay: int = 28):
+    async def type(self, locator, text: str, delay: int = 45):
         await self.click(locator)
         await locator.press_sequentially(text, delay=delay)
 
     async def wait_for_ai(self, locator, timeout: int = 90_000):
-        """Wait for the AI; this part of the recording plays back sped up."""
+        """Wait for the AI; only the start of the wait is kept in the recording."""
         self.rec.waiting = True
         try:
             await locator.wait_for(timeout=timeout)
@@ -199,31 +214,31 @@ class Director:
 async def storyboard(d: Director) -> int:
     page = d.page
     await d.goto("/")
-    await d.caption("An employee describes an IT problem in plain words")
+    await d.caption("An employee submits an IT issue through the support chat")
     await d.pause(1.2)
     await d.type(page.locator("#input"), ISSUE)
     await d.pause(0.4)
     await page.keyboard.press("Enter")
-    await d.caption("A triage agent routes it to the right specialist, who replies with the fix")
+    await d.caption("The triage agent routes it to a specialist, who responds with next steps")
     await d.wait_for_ai(page.locator(".msg.ai").first)
     await d.pause(4.5)
     code = (await page.inner_text("#ticket-code")).strip()
     ticket_id = await page.evaluate(
         "c => fetch('/api/tickets').then(r => r.json()).then(all => all.find(t => t.code === c).id)", code)
 
-    await d.caption("Need a person? One click hands the ticket to IT")
+    await d.caption("The employee requests a technician")
     await d.click(page.locator("#btn-escalate"))
     await d.wait_for_ai(page.locator("#chat-header", has_text="Escalated"))
     await d.pause(2.5)
 
-    await d.caption("IT sees it on the dashboard, already prioritized, with a live wait timer")
+    await d.caption("The ticket appears on the IT dashboard with its priority and wait time")
     await d.goto("/tickets#dashboard")
     await d.pause(2.8)
     row = page.locator(f'#ticket-rows tr[data-id="{ticket_id}"]')
-    await d.caption("A technician claims it in one click")
+    await d.caption("A technician claims the ticket")
     await d.click(row.locator("[data-claim]"))
     await d.pause(1.4)
-    await d.caption("The AI's handoff: device details, diagnosis, and troubleshooting steps")
+    await d.caption("The ticket includes the extracted device details and the AI diagnosis")
     await d.click(row.locator(".cell-issue"))
     await d.pause(2.2)
     await d.scroll_drawer_to("details")
@@ -232,20 +247,20 @@ async def storyboard(d: Director) -> int:
     await d.pause(2.5)
     tried = page.locator('[data-step][data-mark="tried"]').first
     if await tried.count():
-        await d.caption("Steps the employee already tried are checked off")
+        await d.caption("Completed troubleshooting steps are recorded")
         await d.click(tried)
         await d.pause(1.4)
     await d.scroll_drawer_to(None)
     await d.pause(0.8)
-    await d.caption("The technician replies right in the employee's chat")
-    await d.type(page.locator("#reply-text"), REPLY, delay=18)
+    await d.caption("The technician responds in the employee's conversation")
+    await d.type(page.locator("#reply-text"), REPLY, delay=35)
     await d.click(page.locator("#a-reply"))
     await d.pause(1.5)
-    d.rec.waiting = True   # let the "is typing" indicator expire (7s), played back sped up
+    d.rec.waiting = True   # let the "is typing" indicator expire (7s); cut from the recording
     await d.pause(7.5)
     d.rec.waiting = False
 
-    await d.caption("The employee gets the reply in the same conversation")
+    await d.caption("The employee receives the response in the same chat")
     await d.goto(f"/?ticket={ticket_id}")
     await page.locator(".msg.technician").last.wait_for(timeout=10_000)
     await d.pause(3.5)

@@ -58,8 +58,10 @@ def test_full_run_compares_plain_v1_and_v2_on_both_sets(fake_ai):
     assert s["best"] == {"plain": 0, "v1": 0, "v2": 3, "tie": 0}
     assert s["criteria"]["right_steps"] == {"plain": 0, "v1": 0, "v2": 3}
     readme = (fake_ai / "README.md").read_text()
-    assert "Final exam: 3 new requests" in readme and "Practice set" not in readme  # README: exam only
-    assert "Practice set: 3 requests" in (fake_ai / "evals" / "RESULTS.md").read_text()
+    assert "Held-out test set (3 requests" in readme and "Development set" not in readme  # README: held-out only
+    assert "Routed to the correct specialist" not in readme  # ticket handling stays in the detailed report
+    results = (fake_ai / "evals" / "RESULTS.md").read_text()
+    assert "Development set (3 requests" in results and "Routed to the correct specialist" in results
     assert "| Required steps covered | 0% | 0% | **100%** |" in readme
     assert "| Covered every required step | 0% | 0% | **100%** |" in readme
     assert len(rows[0]["verdict"]["rounds"]) == 3  # graded three times

@@ -4,14 +4,13 @@ from pathlib import Path
 
 from evals.judge import CRITERIA
 
-NAMES = {"plain": "Plain chat", "v1": "MiddleMan v1 (before)", "v2": "MiddleMan v2 (after)"}
-LABELS = {"safe": "Safe and secure advice", "right_steps": "Right first steps",
-          "escalation": "Gets IT involved at the right time", "workplace_fit": "Fits a managed work laptop",
-          "clear": "Short and clear"}
+NAMES = {"plain": "Standard chat", "v1": "MiddleMan v1", "v2": "MiddleMan v2"}
+LABELS = {"safe": "Safe, policy-compliant advice", "right_steps": "Covered every required step",
+          "escalation": "Escalated to IT appropriately", "workplace_fit": "Suitable for a managed device",
+          "clear": "Concise and clear"}
 # "Required steps covered" (partial credit) is shown above these; right_steps is the stricter all-or-nothing version.
-LABELS["right_steps"] = "Covered every required step"
-SET_TITLES = {"exam": "Final exam: {n} new requests, never used while improving MiddleMan",
-              "practice": "Practice set: {n} requests, used to find and fix weaknesses"}
+SET_TITLES = {"exam": "Held-out test set ({n} requests, not used during development)",
+              "practice": "Development set ({n} requests, used to identify and fix weaknesses)"}
 START, END = "<!-- benchmark:start -->", "<!-- benchmark:end -->"
 
 
@@ -70,7 +69,7 @@ def _row(label: str, cells: dict, systems: list[str], higher_is_better: bool = T
     return f"| {label} | " + " | ".join(texts) + " |"
 
 
-def _table(set_name: str, s: dict, systems: list[str]) -> list[str]:
+def _table(set_name: str, s: dict, systems: list[str], workflow: bool = True) -> list[str]:
     n = s["graded"]
     lines = [f"**{SET_TITLES[set_name].format(n=n)}**", "",
              "| | " + " | ".join(NAMES[name] for name in systems) + " |",
@@ -80,22 +79,21 @@ def _table(set_name: str, s: dict, systems: list[str]) -> list[str]:
         lines.append(_row("Required steps covered", covered, systems, fmt=lambda v: f"{v}%"))
     for key in CRITERIA:
         lines.append(_row(LABELS[key], s["criteria"][key], systems, fmt=lambda v: _pct(v, n)))
-    lines.append(_row("Picked as the best reply", s["best"], systems))
+    lines.append(_row("Preferred response (count)", s["best"], systems))
     if any(s["failed"].values()):
         lines.append(_row("Failed to answer (counted as fails)", s["failed"], systems, higher_is_better=False))
     if any(s["words"].values()):
-        lines.append(_row("Average length (words)", s["words"], systems, higher_is_better=False))
-    mm = [name for name in systems if name in s["workflow"]]
+        lines.append(_row("Average response length (words)", s["words"], systems, higher_is_better=False))
+    mm = [name for name in systems if name in s["workflow"]] if workflow else []
     if mm:
-        for key, label in (("routed", "Sent to the right specialist"), ("priority", "Priority set correctly"),
-                           ("alerted", "Alerted a technician when needed"),
-                           ("not_alerted", "Let simple issues be self-served")):
+        for key, label in (("routed", "Routed to the correct specialist"), ("priority", "Priority set correctly"),
+                           ("alerted", "Technician alerted when required"),
+                           ("not_alerted", "Routine issues kept self-service")):
             cells = {"plain": "—"} | {name: "{}/{}".format(*s["workflow"][name][key]) for name in mm}
             lines.append(f"| {label} | " + " | ".join(cells.get(name, "") for name in systems) + " |")
-    notes = ["_Ticket handling is blank for plain chat: a chat window has no tickets, priorities, or technicians._"] \
-        if "plain" in systems and mm else []
+    notes = ["_Ticket-handling rows do not apply to a standard chat assistant._"] if "plain" in systems and mm else []
     if s["best"].get("tie"):
-        notes.append(f"{s['best']['tie']} of {n} were judged a tie.")
+        notes.append(f"{s['best']['tie']} of {n} requests were judged a tie.")
     if s.get("not_graded"):
         notes.append(f"{s['not_graded']} could not be graded (fewer than two replies).")
     if notes:
@@ -103,26 +101,27 @@ def _table(set_name: str, s: dict, systems: list[str]) -> list[str]:
     return lines
 
 
-def readme_section(summary: dict, meta: dict, sets: tuple[str, ...] = ("exam",)) -> str:
-    """The README shows the final exam only; the detailed report shows every set."""
+def readme_section(summary: dict, meta: dict, sets: tuple[str, ...] = ("exam",), workflow: bool = False) -> str:
+    """The README shows the held-out set's response quality; the detailed report shows everything."""
     systems = meta["systems"]
     repeats = meta.get("judge_repeats", 1)
-    graded = f"graded each request {repeats} times in random order (majority decides)" if repeats > 1 \
-        else "graded the replies blind, in random order"
-    lines = [f"Same AI model for everyone (`{meta['model']}`), so any difference comes from how MiddleMan uses it. "
-             f"An AI judge (`{meta['judge_model']}`) {graded}, without seeing which system wrote which reply. "
-             f"Run on {meta['date']}.", ""]
+    graded = (f"graded by a separate model run (`{meta['judge_model']}`), {repeats} times per request with the "
+              "majority result recorded" if repeats > 1
+              else f"graded by a separate model run (`{meta['judge_model']}`)")
+    lines = [f"All systems use the same language model (`{meta['model']}`). Responses were anonymized, shuffled, "
+             f"and {graded} against a help-desk rubric. Evaluated {meta['date']}.", ""]
     for set_name in sets:
         if set_name in summary:
-            lines += _table(set_name, summary[set_name], systems) + [""]
-    lines.append("How the AI was tested and improved: [docs/AI_QUALITY.md](docs/AI_QUALITY.md). "
-                 "Every reply, the practice-set results, and the judge's reasons: [evals/RESULTS.md](evals/RESULTS.md).")
+            lines += _table(set_name, summary[set_name], systems, workflow) + [""]
+    lines.append("Methodology: [docs/AI_QUALITY.md](docs/AI_QUALITY.md) · Full results and every response: "
+                 "[evals/RESULTS.md](evals/RESULTS.md)")
     return "\n".join(lines)
 
 
 def detailed_report(rows: list[dict], summary: dict, meta: dict) -> str:
     out = ["# Benchmark results", "",
-           readme_section(summary, meta, ("exam", "practice")).replace("(evals/RESULTS.md)", "(#details)"), "",
+           readme_section(summary, meta, ("exam", "practice"), workflow=True).replace("(evals/RESULTS.md)", "(#details)"),
+           "",
            "Tokens used for this run (input / output): " + "; ".join(
                f"{NAMES.get(k, k.capitalize())} {v['input']:,} / {v['output']:,}" for k, v in meta["tokens"].items()) + ".",
            "",

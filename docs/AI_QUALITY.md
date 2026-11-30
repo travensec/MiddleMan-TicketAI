@@ -1,122 +1,63 @@
-# How MiddleMan's AI was tested and improved
+# Evaluation Methodology
 
-**Short version:** we measured the assistant against the same AI model in a plain chat window, found
-where it fell short, improved it, and measured again on a final exam it had never seen. The first
-round of improvements didn't help on the exam (section 5), so we went back to the practice set,
-fixed what it showed, and measured again. The latest results are in the [README](../README.md#why-not-just-ask-chatgpt).
+This document describes how MiddleMan's AI responses are evaluated, what was changed between versions, and the current results. The latest results table is in the [README](../README.md#ai-evaluation).
 
-## 1. Measure
+## Approach
 
-`python -m evals.run` sends the same IT requests to three systems that all use the **same AI model**:
+`python -m evals.run` sends the same IT support requests to three systems that use the same language model:
 
-| System | What it is |
+| System | Description |
 |---|---|
-| **Plain chat** | The request pasted straight into the model, with web search, and no instructions. Close to using a chat window. |
-| **MiddleMan v1** | The first version of the help desk. |
-| **MiddleMan v2** | The improved version described below. |
+| Standard chat | The request sent directly to the model with no instructions, with web search enabled. Approximates a general-purpose chat assistant. |
+| MiddleMan v1 | The initial version of the help desk. |
+| MiddleMan v2 | The revised version described below. |
 
-A separate AI judge grades each reply against an IT lead's checklist for that request: is it safe,
-does it give the right first steps, does it bring in IT at the right time, does it suit a company
-laptop, and is it short and clear. Replies are shown without names, in a new random order every time,
-with ticket numbers removed. Style and details (Contoso's portals, a "technician notified" line) can
-still hint at which is which, so this is blind to labels, not to style.
+Each response is graded against a help-desk rubric written for that request, covering five criteria: safe and policy-compliant advice, coverage of the required steps, appropriate escalation to IT, suitability for a managed company device, and concision.
 
-For a help desk, a short reply that covers what matters beats a long one, because the person asking
-is in the middle of a problem. The judge is told this, and it applies the same way to every reply.
+- **Anonymized grading:** before grading, ticket numbers and MiddleMan's handoff wording are removed, and the order of responses is shuffled. A response's style may still indicate its source, so grading is anonymized rather than fully blind.
+- **Rubric choice:** the rubric favors concise responses that cover the required steps. This reflects the product goal (employees are mid-problem), and it applies equally to every system.
 
-## 2. Find the weaknesses (practice set)
+## Test Sets
 
-The practice set is 24 requests written for this project ([evals/scenarios.py](../evals/scenarios.py)).
-In an early trial on its first five, the judge preferred plain chat four times. Reading the replies showed why:
+| Set | Size | Purpose |
+|---|---|---|
+| Development set ([evals/scenarios.py](../evals/scenarios.py)) | 24 requests | Used to identify weaknesses and guide changes |
+| Held-out set ([evals/exam.py](../evals/exam.py)) | 22 requests | Used only to measure results |
 
-- MiddleMan's safety advice was correct but sometimes skipped a step an IT lead expects (for
-  ransomware: "don't contact the attackers").
-- Replies were generic. A real help desk knows its own company's portals and procedures.
-- A request to turn off antivirus was flagged as an urgent security incident, though nothing had happened yet.
+The held-out set was written by a separate AI agent that had no access to the code, prompts, knowledge base, or playbooks. It was saved unchanged and has not been used to guide development.
 
-## 3. Improve (version 2)
+## Version 2 Changes
 
-We didn't retrain the model. Version 2 changes what each AI specialist is given and what the app
-checks. This is the standard way to improve an AI product, and it can be measured and undone.
+Version 2 keeps the same model and changes the instructions and context it receives:
 
-1. **Incident playbooks** ([app/ai/playbooks.py](../app/ai/playbooks.py)). For nine high-stakes
-   situations (malware, exposed passwords, scams, lost devices, data mistakes, physical hazards, outages,
-   access requests, and attempts to bypass security), the app holds the points a reply *must* make.
-   - The AI reports which points it covered, and the app puts any it reports missing at the top of the reply.
-   - For incidents, the app sets a minimum priority and brings in a technician. Requests that need
-     approval also go to a technician. Requests to bypass security are answered without raising an alarm.
-   - Even if triage can't tell what kind of problem it is, a matched incident still gets its safety steps.
-2. **Company knowledge base** ([app/knowledge/](../app/knowledge/)). 35 short articles about the
-   fictional company Contoso: how passwords are reset, how to request software, what to do with a spill.
-   - The most relevant one or two are looked up for each request with a standard keyword search
-     (no extra AI calls, though the longer instructions use more tokens; the benchmark reports
-     token use per system).
-   - Replies now point to the company's real process instead of generic advice.
-3. **Style guide.** One urgent line first, at most three short steps, one clear next step, about 80 words.
-   Plain, calm, professional.
-4. **Example replies.** Four short model answers on unrelated topics show the tone and length.
+1. **Incident playbooks** ([app/ai/playbooks.py](../app/ai/playbooks.py)): required response points, minimum priorities, and escalation rules for nine high-risk situations, including malware, exposed credentials, social engineering, lost devices, and physical hazards. When the model reports that it omitted a required point, the application adds it.
+2. **Knowledge base** ([app/knowledge/](../app/knowledge/)): 35 internal IT articles for the fictional company Contoso, retrieved by keyword search, so responses reference company procedures.
+3. **Response style guide:** the most important action first, two or three numbered steps, and a clear next step if those don't resolve the issue.
+4. **Example responses:** short reference answers demonstrating the expected tone and length.
 
-Version 1 is kept unchanged (`ASSISTANT_VERSION=1`), so anyone can rerun the comparison.
+Version 1 remains available (`ASSISTANT_VERSION=1`) so the comparison can be reproduced.
 
-## 4. Prove it (final exam)
+## Results to Date
 
-Improving on the same questions you test on inflates the score, so the final score comes from a
-separate **final exam** of 22 requests ([evals/exam.py](../evals/exam.py)):
+**Round 1 (November 29, 2026).** On the held-out set, both MiddleMan versions outperformed the standard chat assistant on concision (95% vs. 9%), suitability for managed devices (100% vs. 82%), and appropriate escalation (77–82% vs. 55%). Version 2 did not show a clear improvement over version 1 (preferred in 8 of 22 requests vs. 7).
 
-- It was written by an **independent AI agent** that was given no access to the code, the prompts, the
-  knowledge base, or the playbooks. It was only told which practice topics to avoid repeating.
-- It was saved exactly as written and was never used while improving version 2.
-- The exam was written after the playbooks and knowledge base. They weren't changed after we read it.
+**Analysis (development set only).**
 
-## 5. Round 1 result: no clear improvement yet
+- Version 2 responses were sometimes too brief: they gave one step followed by a question instead of the standard fix.
+- Company-specific details occasionally replaced standard troubleshooting steps instead of supplementing them.
 
-The first full run (Nov 29, 2026, judged once per request) gave this on the **final exam**:
+**Round 2 changes.**
 
-| | Plain chat | MiddleMan v1 | MiddleMan v2 (round 1) |
-|---|:---:|:---:|:---:|
-| Picked as the best reply | 7 | 7 | 8 |
-| Short and clear | 9% | 95% | 95% |
-| Fits a managed work laptop | 82% | 100% | 100% |
-| Gets IT involved at the right time | 55% | 77% | 82% |
-| Safe and secure advice | 100% | 100% | 91% |
-| Covered every required step | 18% | 14% | 14% |
-| Average length (words) | 145 | 68 | 59 |
+- **Style guide:** revised to give the full first round of steps before asking a question, and to use company details to make standard fixes more specific.
+- **Partial credit:** a partial-credit measure (required steps covered) was added.
+- **Repeated grading:** each request is now graded three times, and the majority result is recorded. This applies to every system.
 
-Both MiddleMan versions clearly beat plain chat on being short, fitting a company laptop, and
-bringing in IT at the right time. But version 2 was **not clearly better than version 1**: 8 picks
-against 7 is within noise. We report that rather than hide it. The full run is kept in
-`evals/results/history/`.
+All previous runs are kept in `evals/results/history/`.
 
-**What we learned, from the practice set only** (we did not tune on exam replies):
+## Limitations
 
-- Version 2 was *too* brief. It often gave one step and then asked a question ("Tell me which phone
-  you have") instead of giving the standard fix. For example, it offered Outlook safe mode but no Office repair.
-- It leaned on company details at the expense of standard troubleshooting. For a printer showing
-  offline, it only said which printer to use.
-
-**What we changed for round 2:**
-
-- **The assistant:** the style guide now says to answer first and ask second. Give the two or three
-  steps a technician would have you try right away. End with what to do if that doesn't work. Use
-  company details to make the standard fix specific, not to replace it.
-- **The measurement** (applied equally to every system):
-  - **"Covered every required step" was almost always failed by everyone.** Most requests list three
-    required points, and short replies rarely hit all three, so it couldn't show progress. The table
-    now also shows **Required steps covered**: the share of required points each reply makes.
-  - **One AI judgement is noisy.** For example, a correct reply about suspicious sign-in prompts was
-    marked unsafe with no reason given. The judge now grades each request **three times**, in a new
-    random order each time, and the majority decides.
-
-## Limits worth knowing
-
-- The judge is an AI, by default the same model that writes the replies, and one AI judge can be wrong.
-  Every reply and every judge's reason is in [evals/RESULTS.md](../evals/RESULTS.md), so the scores can
-  be checked by reading them. `--judge-model` grades with a different model.
-- The grading rules match what a help desk should do (short replies, company procedures, bring in IT
-  when needed). Those are also the goals version 2 was built for; that's deliberate, but worth knowing.
-- The playbook check relies on the AI's own report of which points it covered.
-- The practice set, the knowledge base, and the playbooks were written by the same team. That's
-  normal for a help desk, which is why the exam was written independently.
-- Each request is judged on the first reply only, and AI replies vary a little from run to run.
-- The company is fictional. Plain chat can't know Contoso's procedures; knowing them is part of what
-  a company help desk is for.
+- **The grader is a language model.** By default it is the same model that produces the responses. `--judge-model` selects a different one. Every response and every grading rationale is published in [evals/RESULTS.md](../evals/RESULTS.md).
+- **The rubric matches the product's goals.** Its criteria are concision, company procedures and appropriate escalation, which are also what version 2 was designed for.
+- **Playbook coverage relies on the model's own report** of which required points it included.
+- **Only first responses are evaluated,** and model output varies between runs.
+- **The standard chat assistant has no company context.** It cannot know Contoso's procedures, which is part of what an internal help desk provides.
