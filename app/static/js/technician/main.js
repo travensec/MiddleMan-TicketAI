@@ -79,6 +79,14 @@ function setupTechnicianSelect(technicians) {
   });
 }
 
+/** First visit only: explain that this staff-only area is open for the demo. */
+function showDemoNotice() {
+  if (storage.get("demo_notice_seen")) return;
+  const dialog = $("#demo-notice");
+  dialog.addEventListener("close", () => storage.set("demo_notice_seen", "1"), { once: true });
+  dialog.showModal();
+}
+
 async function init() {
   initMobileNav();
   initCopyButtons();
@@ -105,6 +113,7 @@ async function init() {
 
   window.addEventListener("hashchange", showView);
   showView();
+  showDemoNotice();
   poll(refreshLists, 4000);
   poll(() => drawer.refresh(), 2000); // fast while a ticket is open: typing and new messages feel live
   poll(() => sidebar.refresh(), 15000);

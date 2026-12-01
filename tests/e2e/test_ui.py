@@ -4,6 +4,8 @@ import re
 import pytest
 from playwright.sync_api import expect
 
+from tests.e2e.conftest import SKIP_DEMO_NOTICE
+
 pytestmark = pytest.mark.e2e
 
 
@@ -88,6 +90,7 @@ def test_closed_tickets_move_to_the_archive(page, base_url):
 def test_typing_indicator_sits_inside_the_conversation(page, browser, base_url):
     start_chat(page, base_url, "Teams says my microphone is not detected")
     technician = browser.new_page()
+    technician.add_init_script(SKIP_DEMO_NOTICE)
     open_ticket(technician, base_url, "microphone is not detected")
     page.locator("#input").press_sequentially("still broken", delay=50)
     expect(technician.locator("#d-transcript #d-typing")).to_contain_text("is typing", timeout=10_000)
@@ -101,3 +104,18 @@ def test_phone_layout_has_no_sideways_scrolling(phone, base_url, path):
     assert phone.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     phone.tap("#menu-btn")
     expect(phone.locator(".sidebar")).to_be_in_viewport()
+
+
+def test_technician_portal_explains_demo_access_once(browser, base_url):
+    context = browser.new_context(viewport={"width": 1400, "height": 900})
+    page = context.new_page()
+    page.goto(base_url + "/tickets#archived")
+    notice = page.locator("#demo-notice")
+    expect(notice).to_be_visible()
+    expect(notice).to_contain_text("administrator sign-in")
+    page.get_by_role("button", name="Continue to portal").click()
+    expect(notice).to_be_hidden()
+    page.goto(base_url + "/tickets#dashboard")
+    page.wait_for_timeout(500)
+    expect(notice).to_be_hidden()  # remembered: shown only on the first visit
+    context.close()

@@ -28,6 +28,9 @@ from pathlib import Path
 from PIL import Image
 from playwright.async_api import async_playwright
 
+# The Technician Portal shows a one-time "demo access" notice; the recording skips it.
+SKIP_DEMO_NOTICE = "localStorage.setItem('mm_demo_notice_seen', '1')"
+
 ROOT = Path(__file__).resolve().parent.parent
 GIF = ROOT / "docs" / "demo.gif"
 SHOTS = ROOT / "docs" / "images"
@@ -275,6 +278,7 @@ async def screenshots(browser, storage_state, base: str, ticket_id: int):
         old.unlink()
     ctx = await browser.new_context(viewport={"width": 1440, "height": 900}, device_scale_factor=2,
                                     storage_state=storage_state)
+    await ctx.add_init_script(SKIP_DEMO_NOTICE)
     page = await ctx.new_page()
     await page.goto(f"{base}/?ticket={ticket_id}")
     await page.locator(".msg.technician").last.wait_for()
@@ -294,6 +298,7 @@ async def screenshots(browser, storage_state, base: str, ticket_id: int):
     # Phone: the employee chat and the IT dashboard side by side.
     phone = await browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2,
                                       is_mobile=True, has_touch=True, storage_state=storage_state)
+    await phone.add_init_script(SKIP_DEMO_NOTICE)
     page = await phone.new_page()
     shots = []
     for path in (f"/?ticket={ticket_id}", "/tickets#dashboard"):
@@ -325,6 +330,7 @@ async def main(simulated: bool, skip_screenshots: bool):
         async with async_playwright() as p:
             browser = await p.chromium.launch()
             ctx = await browser.new_context(viewport=VIEWPORT, device_scale_factor=1)
+            await ctx.add_init_script(SKIP_DEMO_NOTICE)
             page = await ctx.new_page()
             recorder = Recorder()
             await recorder.attach(page)

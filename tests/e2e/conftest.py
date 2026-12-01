@@ -53,10 +53,14 @@ def browser():
         chromium.close()
 
 
+SKIP_DEMO_NOTICE = "localStorage.setItem('mm_demo_notice_seen', '1')"  # tests/test_ui.py checks the notice itself
+
+
 @pytest.fixture
 def page(browser):
     """A fresh browser profile per test, so each test is a new visitor. Fails on any page error."""
     context = browser.new_context(viewport={"width": 1400, "height": 900})
+    context.add_init_script(SKIP_DEMO_NOTICE)
     page = context.new_page()
     errors: list[str] = []
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -68,5 +72,6 @@ def page(browser):
 @pytest.fixture
 def phone(browser):
     context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    context.add_init_script(SKIP_DEMO_NOTICE)
     yield context.new_page()
     context.close()
