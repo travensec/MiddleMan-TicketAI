@@ -1,4 +1,4 @@
-// Requester (employee) chat portal: wires the conversation, composer, and history together.
+// Requester (support chat) portal: wires the conversation, composer, and history together.
 
 import { ApiError, api, loadMeta } from "../core/api.js";
 import { $, poll } from "../core/dom.js";

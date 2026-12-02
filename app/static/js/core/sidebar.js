@@ -1,4 +1,4 @@
-// The left navigation, identical on every page: Employee Portal on top (new chat
+// The left navigation, identical on every page: Support Portal on top (new chat
 // and this browser's tickets), IT Department below. Only the highlight changes.
 
 import { api } from "./api.js";
@@ -28,7 +28,7 @@ export function createSidebar({ onOpenTicket = null, onNewChat = null } = {}) {
   const nav = $("#sidebar");
   nav.innerHTML = `
     <div class="nav-section">
-      <div class="nav-label">Employee Portal</div>
+      <div class="nav-label">Support Portal</div>
       ${onNewChat ? `<button class="btn-new" type="button" data-new-chat>${icon("plus")}New chat</button>`
                   : `<a class="btn-new" href="/">${icon("plus")}New chat</a>`}
       <div class="nav-sublabel">Your tickets</div>

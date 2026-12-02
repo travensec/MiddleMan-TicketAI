@@ -73,8 +73,13 @@ def _serve(port: int, open_browser: bool, seed: bool) -> None:
         sys.exit(f"Port {port} is already in use (is MiddleMan already running?). Try: python run.py --port 8001")
     import uvicorn  # installed in .venv by _prepare_venv
 
+    from app import config  # reads .env
+
     url = f"http://127.0.0.1:{port}"
     print(f"\n  MiddleMan is running at {url}\n  Technician Portal: {url}/tickets\n  Press Ctrl+C to stop.\n")
+    if config.AI_MODE != "live":
+        print("  Note: without an OpenAI API key set in .env, the AI is simulated (simple rule-based replies).\n"
+              "  To use the real AI, copy .env.example to .env and add your key. See the README.\n")
     if open_browser:
         threading.Timer(1.5, webbrowser.open, args=[url]).start()
     uvicorn.run("app.main:app", host="127.0.0.1", port=port, log_level="warning")

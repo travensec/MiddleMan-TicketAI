@@ -12,17 +12,17 @@
 
 [Overview](#overview) · [Features](#features) · [Architecture](#architecture) · [Evaluation](#ai-test-evaluation) · [Getting Started](#getting-started)
 
-![Demo of an employee reporting a VPN issue, the AI responding, and a technician claiming the ticket and replying](docs/demo.gif)
+![Demo of a user reporting a VPN issue, the AI responding, and a technician claiming the ticket and replying](docs/demo.gif)
 
 </div>
 
 ## Overview
 
-MiddleMan is an IT support platform built as a demo project. Employees describe a technical problem in a chat, and AI agents classify the request and suggest troubleshooting steps. Issues that need a person are escalated to a technician portal together with the conversation, the device/error details, and the AI's own diagnosis/
+MiddleMan is an AI-powered IT help desk. Anyone with a tech problem describes it in a chat, and a team of AI agents works out what kind of issue it is, sends it to the right specialist (networking, software, hardware, or security), and walks the person through a fix in plain language. When an issue needs a human, such as a security incident or broken hardware, the ticket is escalated to a technician portal with the full conversation, device details, and the AI's diagnosis already attached, so the technician can pick it up without starting over.
 
 ## Features
 
-**Employee portal**
+**Support chat**
 
 - Chat-based support triaged to a networking, software, hardware, or security specialist AI agent
 - Escalation to a technician at any time, with in-depth details forwarded to the ticket
@@ -34,25 +34,26 @@ MiddleMan is an IT support platform built as a demo project. Employees describe 
 - Ticket view with the conversation, device and error details, AI diagnosis, and a troubleshooting checklist
 - Internal notes, resolution tracking, and an archive of closed tickets
 
-| Employee chat | Technician dashboard |
+| Support chat | Technician dashboard |
 |:---:|:---:|
-| ![Employee chat](docs/images/employee-chat.png) | ![Technician dashboard](docs/images/technician-dashboard.png) |
-| **Ticket view**  |
-| ![Ticket view](docs/images/ticket-detail.png) | 
+| ![Support chat](docs/images/support-chat.png) | ![Technician dashboard](docs/images/technician-dashboard.png) |
+| **Ticket view** | **Mobile layout** |
+| ![Ticket view](docs/images/ticket-detail.png) | ![Mobile layout](docs/images/mobile.png) |
+
 ## Architecture
 
 ```mermaid
 flowchart LR
-    E[Employee message] --> T[Triage agent]
+    E[User message] --> T[Triage agent]
     T --> S[Specialist agent]
     K[(Knowledge base)] --> S
     S --> R{Application rules}
-    R -->|Resolved| D[Employee confirms fix]
+    R -->|Resolved| D[User confirms the fix]
     R -->|Escalated| Q[Technician dashboard]
     Q --> H[Technician replies in the chat]
 ```
 
-The language model returns structured recommendations: a category, a priority, a response, and troubleshooting steps. Final decisions on priority, escalation, and ticket status are made by application rules, which also apply incident playbooks for specific reoccuring/important situations such as potential malware or a broken hardware.
+The language model returns structured recommendations: a category, a priority, a response, and troubleshooting steps. Final decisions on priority, escalation, and ticket status are made by application rules, which also apply incident playbooks for high-risk situations such as malware or damaged hardware.
 
 ## Technical Overview
 
@@ -65,10 +66,10 @@ The language model returns structured recommendations: a category, a priority, a
 
 ## AI Test-Evaluation
 
-MiddleMan was compared with a standard chat assistant using the same model, on IT support requests that were not used during development (to prevent benchmark bias).
+MiddleMan was tested against a standard chat assistant on 60 IT requests that were never used during development.
 
 <!-- benchmark:start -->
-All systems use the same language model (`gpt-6-luna`). Responses were anonymized, shuffled, and graded by a separate model run (`gpt-6-luna`), 3 times per request with the majority result recorded against a help-desk rubric. Evaluated 2026-11-30.
+Every system uses the same model (`gpt-6-luna`). Replies were anonymized and graded blind by a separate model run, 3 times each. Evaluated 2026-11-30.
 
 **Held-out test set (60 requests, not used during development)**
 
@@ -85,14 +86,14 @@ All systems use the same language model (`gpt-6-luna`). Responses were anonymize
 | Average response length (words) | 152 | **71** | 78 |
 | Average response time (seconds) | **6.1** | 7.4 | 6.6 |
 
-Head-to-head: each request is scored on the five criteria plus the share of required steps covered; equal scores are left out. Sign test (each comparison on its own, no correction for multiple comparisons): Standard chat p = 0.006, MiddleMan v1 p = 0.04. 1 of 60 requests were judged a tie.
-
-Methodology: [docs/AI_QUALITY.md](docs/AI_QUALITY.md) · Full results and every response: [evals/RESULTS.md](evals/RESULTS.md)
+_Sign test on the head-to-head row: vs. Standard chat p = 0.006, vs. MiddleMan v1 p = 0.04._
 <!-- benchmark:end -->
 
-**Summary:** engineering made the same model a safer, policy-compliant, readable help desk. On 60 requests it had never seen, MiddleMan v2 scored better than a standard chat assistant on 34 requests and worse on 14 (sign test p = 0.006). It gave safe advice more often (95% vs. 83%), escalated to IT appropriately more often (95% vs. 82%), stayed within what a managed company laptop allows (93% vs. 77%), and was clear and focused far more often (97% vs. 45%) at half the length. The standard assistant's longer replies still covered slightly more of the required steps (68% vs. 64%). Details and limitations are in the [methodology](docs/AI_QUALITY.md).
+**In short:** MiddleMan v2 scored better than the standard assistant on 34 of 60 requests and worse on 14, with safer, more policy-compliant, and clearer answers at half the length, while covering slightly fewer required steps. [Methodology](docs/AI_QUALITY.md) · [Full results](evals/RESULTS.md)
 
 ## Getting Started
+
+**Without an OpenAI API key, the app cannot connect to a real AI and uses simulated, rule-based replies, so you can still explore every feature. The results in [AI Test-Evaluation](#ai-test-evaluation) were produced with a real OpenAI API key using the `gpt-6-luna` model.**
 
 Requires [Python 3.12+](https://www.python.org/downloads/).
 
@@ -102,7 +103,7 @@ cd MiddleMan-TicketAI
 python run.py
 ```
 
-The first run installs dependencies and opens the employee chat in your browser. The technician portal is available at `http://127.0.0.1:8000/tickets`, and sample tickets are included.
+The first run installs dependencies and opens the support chat in your browser. The technician portal is available at `http://127.0.0.1:8000/tickets`, and sample tickets are included.
 
 | Option | Instructions |
 |---|---|
@@ -112,6 +113,8 @@ The first run installs dependencies and opens the employee chat in your browser.
 
 ## Development
 
+Commands to run the test suite and the AI evaluation yourself:
+
 ```bash
 pip install -r requirements-dev.txt
 python -m playwright install chromium
@@ -119,7 +122,6 @@ python -m playwright install chromium
 python -m pytest                # unit, API, and browser tests
 ruff check .                    # linting
 python -m evals.run             # AI evaluation (requires an API key)
-python scripts/record_demo.py   # regenerate the demo GIF and screenshots
 ```
 
 ## Project Structure

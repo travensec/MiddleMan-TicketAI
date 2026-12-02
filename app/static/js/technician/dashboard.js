@@ -52,7 +52,7 @@ export function createDashboard({ meta, onOpen, onClaim, actingTechnician }) {
     table.render(rows.length ? rows.map((t) => activeRowHtml(t, meta, t.id === selectedId)).join("")
       : `<tr class="empty-row"><td colspan="8">${tickets.length
           ? "No tickets match these filters."
-          : "No open tickets. New requests from the Employee Portal appear here."}</td></tr>`);
+          : "No open tickets. New requests from the Support Portal appear here."}</td></tr>`);
   }
 
   function renderMetrics(stats) {

@@ -217,7 +217,7 @@ class Director:
 async def storyboard(d: Director) -> int:
     page = d.page
     await d.goto("/")
-    await d.caption("An employee submits an IT issue through the support chat")
+    await d.caption("A user submits an IT issue through the support chat")
     await d.pause(1.2)
     await d.type(page.locator("#input"), ISSUE)
     await d.pause(0.4)
@@ -229,7 +229,7 @@ async def storyboard(d: Director) -> int:
     ticket_id = await page.evaluate(
         "c => fetch('/api/tickets').then(r => r.json()).then(all => all.find(t => t.code === c).id)", code)
 
-    await d.caption("The employee requests a technician")
+    await d.caption("The user requests a technician")
     await d.click(page.locator("#btn-escalate"))
     await d.wait_for_ai(page.locator("#chat-header", has_text="Escalated"))
     await d.pause(2.5)
@@ -255,7 +255,7 @@ async def storyboard(d: Director) -> int:
         await d.pause(1.4)
     await d.scroll_drawer_to(None)
     await d.pause(0.8)
-    await d.caption("The technician responds in the employee's conversation")
+    await d.caption("The technician responds in the user's conversation")
     await d.type(page.locator("#reply-text"), REPLY, delay=35)
     await d.click(page.locator("#a-reply"))
     await d.pause(1.5)
@@ -263,7 +263,7 @@ async def storyboard(d: Director) -> int:
     await d.pause(7.5)
     d.rec.waiting = False
 
-    await d.caption("The employee receives the response in the same chat")
+    await d.caption("The user receives the response in the same chat")
     await d.goto(f"/?ticket={ticket_id}")
     await page.locator(".msg.technician").last.wait_for(timeout=10_000)
     await d.pause(3.5)
@@ -283,7 +283,7 @@ async def screenshots(browser, storage_state, base: str, ticket_id: int):
     await page.goto(f"{base}/?ticket={ticket_id}")
     await page.locator(".msg.technician").last.wait_for()
     await page.wait_for_timeout(800)
-    await page.screenshot(path=SHOTS / "employee-chat.png")
+    await page.screenshot(path=SHOTS / "support-chat.png")
     await page.goto(f"{base}/tickets#dashboard")
     await page.wait_for_timeout(1500)
     await page.screenshot(path=SHOTS / "technician-dashboard.png")
@@ -295,7 +295,7 @@ async def screenshots(browser, storage_state, base: str, ticket_id: int):
     await page.screenshot(path=SHOTS / "ticket-detail.png")
     await ctx.close()
 
-    # Phone: the employee chat and the IT dashboard side by side.
+    # Phone: the support chat and the IT dashboard side by side.
     phone = await browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2,
                                       is_mobile=True, has_touch=True, storage_state=storage_state)
     await phone.add_init_script(SKIP_DEMO_NOTICE)
@@ -343,7 +343,7 @@ async def main(simulated: bool, skip_screenshots: bool):
             print(f"Saved docs/demo.gif: {frames} frames, {seconds:.0f}s, {GIF.stat().st_size / 1e6:.1f} MB")
             if not skip_screenshots:
                 await screenshots(browser, state, base, ticket_id)
-                print("Saved docs/images/: employee-chat, technician-dashboard, ticket-detail, mobile")
+                print("Saved docs/images/: support-chat, technician-dashboard, ticket-detail, mobile")
             await browser.close()
     finally:
         server.terminate()

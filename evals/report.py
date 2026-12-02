@@ -137,18 +137,9 @@ def _table(set_name: str, s: dict, systems: list[str], workflow: bool = True) ->
                            ("not_alerted", "Routine issues kept self-service")):
             cells = {"plain": "—"} | {name: "{}/{}".format(*s["workflow"][name][key]) for name in mm}
             lines.append(f"| {label} | " + " | ".join(cells.get(name, "") for name in systems) + " |")
-    notes = ["_Ticket-handling rows do not apply to a standard chat assistant._"] if "plain" in systems and mm else []
     if h2h:
-        strong = [f"{NAMES[name]} p = {_p(h2h[name]['p'])}" for name in h2h]
-        notes.append(f"Head-to-head: each request is scored on the five criteria plus the share of required "
-                     f"steps covered; equal scores are left out. Sign test (each comparison on its own, no correction for "
-                     f"multiple comparisons): {', '.join(strong)}.")
-    if s["best"].get("tie"):
-        notes.append(f"{s['best']['tie']} of {n} requests were judged a tie.")
-    if s.get("not_graded"):
-        notes.append(f"{s['not_graded']} could not be graded (fewer than two replies).")
-    if notes:
-        lines.append("\n" + " ".join(notes))
+        tests = ", ".join(f"vs. {NAMES[name]} p = {_p(h2h[name]['p'])}" for name in h2h)
+        lines.append(f"\n_Sign test on the head-to-head row: {tests}._")
     return lines
 
 
@@ -157,63 +148,34 @@ def _p(value: float) -> str:
 
 
 def readme_section(summary: dict, meta: dict, sets: tuple[str, ...] = ("exam",), workflow: bool = False) -> str:
-    """The README shows the held-out set's response quality; the detailed report shows everything."""
-    systems = meta["systems"]
-    repeats = meta.get("judge_repeats", 1)
-    graded = (f"graded by a separate model run (`{meta['judge_model']}`), {repeats} times per request with the "
-              "majority result recorded" if repeats > 1
-              else f"graded by a separate model run (`{meta['judge_model']}`)")
-    lines = [f"All systems use the same language model (`{meta['model']}`). Responses were anonymized, shuffled, "
-             f"and {graded} against a help-desk rubric. Evaluated {meta['date']}.", ""]
+    """The README shows the held-out set's response quality; the detailed report shows both sets."""
+    lines = [f"Every system uses the same model (`{meta['model']}`). Replies were anonymized and graded blind by a "
+             f"separate model run, {meta.get('judge_repeats', 1)} times each. Evaluated {meta['date']}.", ""]
     for set_name in sets:
         if set_name in summary:
-            lines += _table(set_name, summary[set_name], systems, workflow) + [""]
-    lines.append("Methodology: [docs/AI_QUALITY.md](docs/AI_QUALITY.md) · Full results and every response: "
-                 "[evals/RESULTS.md](evals/RESULTS.md)")
-    return "\n".join(lines)
+            lines += _table(set_name, summary[set_name], meta["systems"], workflow) + [""]
+    return "\n".join(lines).rstrip()
 
 
 def detailed_report(rows: list[dict], summary: dict, meta: dict) -> str:
-    out = ["# Benchmark results", "",
-           readme_section(summary, meta, ("exam", "practice"), workflow=True).replace("(evals/RESULTS.md)", "(#details)"),
-           "",
-           "Tokens used for this run (input / output): " + "; ".join(
-               f"{NAMES.get(k, k.capitalize())} {v['input']:,} / {v['output']:,}" for k, v in meta["tokens"].items()) + ".",
-           "",
-           "## How it works", "",
-           "1. Each request goes to plain chat (the same model, no instructions, same web-search allowance) and "
-           "to each MiddleMan version through its real API.",
-           "2. Anything that would reveal the source (MiddleMan's ticket number, its handoff notice, em dashes) is "
-           "removed. The replies are shuffled and shown to the judge as A, B, C, and so on.",
-           "3. The judge grades each reply on five yes/no criteria against an IT lead's checklist for that request, "
-           "then picks the one it would rather send.",
-           "", "**Grading choice:** length is not a criterion by itself. The judge is told not to reward a reply for "
-           "being longer or more elaborate, and to mark a reply unclear only when it is padded, rambling, or "
-           "overloaded. This is applied the same way to every reply.",
-           "", "**Limits:** one first reply per request, a single AI judge (by default the same model that writes the "
-           "replies), and a few dozen hand-written scenarios. Replies are shown without names, but style and details "
-           "(like Contoso's portals or a handoff notice) can still hint at the source, and the grading rules match "
-           "the product's goals (short replies, company procedures). Treat this as evidence, not proof, and read the "
-           "replies below.",
-           "", "## Details", ""]
-    for r in rows:
-        v = r.get("verdict")
-        best = NAMES.get(v["best"], "Tie") if v else "Not graded"
-        out += [f"<details><summary><b>{r['set']} · {r['id']}</b> · best: {best}</summary>", "",
-                f"**Request:** {r['message']}", ""]
-        if v:
-            out += [f"**Judge (first of {len(v.get('rounds', [1]))} gradings):** {v['reason']}", ""]
-        for name in meta["systems"]:
-            mm = r["middleman"].get(name)
-            facts = (f" ({mm['category']}, {mm['priority']}, {mm['status']}{', early warning' if mm['early_warning'] else ''})"
-                     if mm else "")
-            out += [f"**{NAMES[name]}**{facts}:", "", _quote(r["replies"].get(name) or r["errors"].get(name, "")), ""]
-        out += ["</details>", ""]
-    return "\n".join(out)
-
-
-def _quote(text: str) -> str:
-    return "\n".join("> " + line for line in (text or "(no reply)").splitlines())
+    """Both sets' tables and how the test works. Every reply and grade stays in results/latest.json."""
+    return "\n".join([
+        "# Benchmark Results", "",
+        readme_section(summary, meta, ("exam", "practice"), workflow=True), "",
+        "## How It Works", "",
+        "1. Each request is sent to a standard chat assistant (same model, no instructions) and to each "
+        "MiddleMan version through its real API.",
+        "2. Anything that reveals the source is removed, and the replies are shuffled.",
+        "3. The grader checks each reply against an IT lead's checklist for that request on five yes/no "
+        "criteria, then picks the reply it would rather send. Length is not rewarded or penalized by itself.",
+        "",
+        "The head-to-head row scores each request on the five criteria plus the share of required steps covered, "
+        "and counts which system scored higher.",
+        "",
+        "Every request, reply, and grade from this run is in [results/latest.json](results/latest.json); "
+        "earlier runs are in [results/history](results/history). The methodology and limitations are in "
+        "[docs/AI_QUALITY.md](../docs/AI_QUALITY.md).",
+        ""])
 
 
 def update_readme(readme: Path, section: str) -> bool:
