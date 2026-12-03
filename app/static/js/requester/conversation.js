@@ -6,6 +6,8 @@ import { statusPill } from "../core/badges.js";
 import { isAiActive, isFinished } from "../core/statuses.js";
 import { appendPending, syncMessages, typingHtml } from "../core/messages.js";
 
+const SLOW_REPLY_SECONDS = 10; // after this, the timer says the reply is taking longer than usual
+
 const RING_LENGTH = 2 * Math.PI * 8; // circumference of the countdown ring (r = 8)
 
 export function createConversation({ agents, autoCloseSeconds, onCountdownDone }) {
@@ -18,6 +20,7 @@ export function createConversation({ agents, autoCloseSeconds, onCountdownDone }
   let countdownTimer = null;
   let firedFor = null; // the auto_close_at whose countdown already ran out
   let typingLabel = "";
+  let waitTimer = null; // the "how long has the AI been working" counter beside the typing indicator
 
   const nearBottom = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120;
   const scrollToBottom = () => requestAnimationFrame(() => { scroller.scrollTop = scroller.scrollHeight; });
@@ -39,7 +42,33 @@ export function createConversation({ agents, autoCloseSeconds, onCountdownDone }
     const stick = nearBottom();
     typingLabel = label;
     typingEl.innerHTML = label ? typingHtml(label) : "";
+    if (!label) stopWaitTimer();
     if (stick) scrollToBottom();
+  }
+
+  /** Counts up beside the typing indicator, so a slow reply never looks stuck. */
+  function startWaitTimer() {
+    stopWaitTimer();
+    const started = Date.now();
+    const tick = () => {
+      const el = typingEl.querySelector(".typing");
+      if (!el) return;
+      let time = el.querySelector(".typing-time");
+      if (!time) {
+        time = document.createElement("span");
+        time.className = "typing-time";
+        el.append(time);
+      }
+      const seconds = Math.floor((Date.now() - started) / 1000);
+      time.textContent = seconds >= SLOW_REPLY_SECONDS ? `${seconds}s · taking a little longer than usual` : `${seconds}s`;
+    };
+    tick();
+    waitTimer = setInterval(tick, 1000);
+  }
+
+  function stopWaitTimer() {
+    clearInterval(waitTimer);
+    waitTimer = null;
   }
 
   function renderCountdown(ticket) {
@@ -82,10 +111,11 @@ export function createConversation({ agents, autoCloseSeconds, onCountdownDone }
       if (added && stick) scrollToBottom();
     },
     /** Show the requester's message instantly, before the server responds. */
-    showPending(text, label) {
+    showPending(text, label, { timed = false } = {}) {
       $("#welcome").hidden = true;
       appendPending(messagesEl, text);
       setTyping(label);
+      if (timed && label) startWaitTimer();
       scrollToBottom();
     },
     clearPending() {

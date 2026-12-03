@@ -80,7 +80,7 @@ async function send(text, { requestHuman = false } = {}) {
   setBusy(true);
   hideNotice();
   composer.setQuickReplies(null);
-  conversation.showPending(text, waitingLabel({ isNew, requestHuman }));
+  conversation.showPending(text, waitingLabel({ isNew, requestHuman }), { timed: !requestHuman });
   try {
     const data = isNew
       ? await api("/api/my-tickets", { method: "POST", body: {

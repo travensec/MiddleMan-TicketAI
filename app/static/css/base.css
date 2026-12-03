@@ -192,6 +192,7 @@ select, .input { border: 1px solid var(--line); border-radius: 6px; padding: 6px
 .sources a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Typing indicator: three bouncing dots */
+.typing-time { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .typing { display: flex; align-items: center; gap: 10px; color: var(--slate); font-size: 13px; margin: 0 0 16px; animation: msg-in .2s var(--ease) both; }
 .dots { display: inline-flex; gap: 4px; padding: 10px 12px; background: var(--white); border: 1px solid var(--line); border-radius: 10px; border-bottom-left-radius: 3px; box-shadow: var(--shadow); }
 .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: dot 1.2s infinite ease-in-out; }
