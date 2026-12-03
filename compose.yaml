@@ -8,7 +8,6 @@ services:
       - path: .env
         required: false
     environment:
-      SEED_DEMO_DATA: "true"
       DATABASE_PATH: /data/middleman.db   # always in the volume, whatever .env says
     volumes:
       - middleman-data:/data

@@ -8,7 +8,7 @@ import json
 from app.db import connect, init_db, now
 
 # Not a valid browser ID (the API rejects ':'), so nobody can act as these requesters.
-SEED_VISITOR_ID = "seed:demo"
+SEED_VISITOR_ID = "seed-demo-browser"  # the demo recorder uses this ID to see the sample tickets
 
 EXAMPLES = [
     {

@@ -24,6 +24,7 @@ def open_ticket(page, base_url, text):
 
 def test_polling_never_redraws_unchanged_rows(page, base_url):
     """Runs first, while only the example tickets exist, so nothing legitimately changes."""
+    page.add_init_script("localStorage.setItem('mm_visitor_id', 'seed-demo-browser')")  # the sample tickets' browser
     page.goto(base_url + "/tickets#dashboard")
     expect(page.locator("#ticket-rows tr[data-id]").first).to_be_visible()
     page.evaluate("document.querySelectorAll('#ticket-rows tr').forEach(r => r.dataset.marker = '1')")
@@ -43,9 +44,12 @@ def test_writing_in_a_closed_ticket_starts_a_new_one(page, base_url):
     start_chat(page, base_url, "Excel freezes when I save a large file")
     first_code = page.inner_text("#ticket-code")
     page.click("#btn-resolved")
-    ticket_id = page.evaluate("code => fetch('/api/tickets').then(r => r.json())"
-                              ".then(all => all.find(t => t.code === code).id)", first_code)
-    page.request.patch(f"{base_url}/api/tickets/{ticket_id}", data={"status": "Closed"})
+    browser_id = page.evaluate("localStorage.getItem('mm_visitor_id')")
+    ticket_id = page.evaluate("([code, id]) => fetch('/api/tickets', {headers: {'X-Visitor-Id': id}})"
+                              ".then(r => r.json()).then(all => all.find(t => t.code === code).id)",
+                              [first_code, browser_id])
+    page.request.patch(f"{base_url}/api/tickets/{ticket_id}", data={"status": "Closed"},
+                       headers={"X-Visitor-Id": browser_id})
     expect(page.locator("#input")).to_have_attribute("placeholder", re.compile("create a new ticket"))
     page.fill("#input", "Now Word freezes too")
     page.keyboard.press("Enter")
@@ -91,6 +95,8 @@ def test_typing_indicator_sits_inside_the_conversation(page, browser, base_url):
     start_chat(page, base_url, "Teams says my microphone is not detected")
     technician = browser.new_page()
     technician.add_init_script(SKIP_DEMO_NOTICE)
+    same_browser = page.evaluate("localStorage.getItem('mm_visitor_id')")  # each browser sees only its own tickets
+    technician.add_init_script(f"localStorage.setItem('mm_visitor_id', '{same_browser}')")
     open_ticket(technician, base_url, "microphone is not detected")
     page.locator("#input").press_sequentially("still broken", delay=50)
     expect(technician.locator("#d-transcript #d-typing")).to_contain_text("is typing", timeout=10_000)
@@ -112,7 +118,7 @@ def test_technician_portal_explains_demo_access_once(browser, base_url):
     page.goto(base_url + "/tickets#archived")
     notice = page.locator("#demo-notice")
     expect(notice).to_be_visible()
-    expect(notice).to_contain_text("administrator sign-in")
+    expect(notice).to_contain_text("restricted to IT staff")
     page.get_by_role("button", name="Continue to portal").click()
     expect(notice).to_be_hidden()
     page.goto(base_url + "/tickets#dashboard")

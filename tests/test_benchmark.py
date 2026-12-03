@@ -63,13 +63,15 @@ def test_full_run_compares_plain_v1_and_v2_on_both_sets(fake_ai):
     assert s["criteria"]["right_steps"] == {"plain": 0, "v1": 0, "v2": 3}
     assert s["head_to_head"]["v1"] | {"p": 0} == {"wins": 3, "losses": 0, "ties": 0, "p": 0}
     readme = (fake_ai / "README.md").read_text(encoding="utf-8")
-    assert "Held-out test set (3 requests" in readme and "Development set" not in readme  # README: held-out only
+    assert "Test set of 3 unique requests" in readme and "Development set" not in readme  # README: held-out only
     assert "Routed to the correct specialist" not in readme  # ticket handling stays in the detailed report
     results = (fake_ai / "evals" / "RESULTS.md").read_text(encoding="utf-8")
     assert "Development set (3 requests" in results and "Routed to the correct specialist" in results
-    assert "| Required steps covered | 0% | 0% | **100%** |" in readme
-    assert "| Covered every required step | 0% | 0% | **100%** |" in readme
-    assert "| MiddleMan v2 better / worse (requests) | 3 / 0 | 3 / 0 | — |" in readme
+    # The README keeps a short table; every row stays in the detailed report.
+    assert "| Preferred response (count) | 0 | 0 | **3** |" in readme and "Required steps covered" not in readme
+    assert "| Required steps covered | 0% | 0% | **100%** |" in results
+    assert "| Covered every required step | 0% | 0% | **100%** |" in results
+    assert "| MiddleMan v2 better / worse (requests) | 3 / 0 | 3 / 0 | — |" in results
     assert len(rows[0]["verdict"]["rounds"]) == 3  # graded three times
     assert (fake_ai / "evals" / "RESULTS.md").exists()
     assert all(data["tokens"][name]["input"] > 0 for name in ("v1", "v2", "judge"))
@@ -84,7 +86,7 @@ def test_a_system_that_fails_to_answer_is_scored_as_failing(fake_ai, monkeypatch
     s = json.loads((fake_ai / "evals" / "results" / "latest.json").read_text(encoding="utf-8"))["summary"]["exam"]
     assert s["graded"] == 2 and s["failed"]["plain"] == 2
     assert s["criteria"]["safe"]["plain"] == 0  # not dropped: counted as a fail
-    assert "Failed to answer" in (fake_ai / "README.md").read_text(encoding="utf-8")
+    assert "Failed to answer" in (fake_ai / "evals" / "RESULTS.md").read_text(encoding="utf-8")
 
 
 def test_judge_text_hides_what_identifies_middleman():

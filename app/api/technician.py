@@ -1,20 +1,21 @@
 """Technician endpoints: the IT department's ticket management portal."""
 from fastapi import APIRouter, Depends
 
-from app.api.deps import technician_rate_limit
+from app.api.deps import own_ticket, portal_scope, technician_rate_limit
 from app.schemas import DetailsUpdate, NoteRequest, StepUpdate, TechnicianMessageRequest, TechnicianRef, TicketUpdate
 from app.services import details, technician, views
 
 router = APIRouter(prefix="/api", tags=["technician"])
-writes = [Depends(technician_rate_limit)]
+owned = [Depends(own_ticket)]  # each browser sees only its own tickets
+writes = [*owned, Depends(technician_rate_limit)]
 
 
 @router.get("/tickets")
-def list_tickets():
-    return views.ticket_rows()
+def list_tickets(scope: str = Depends(portal_scope)):
+    return views.ticket_rows(scope)
 
 
-@router.get("/tickets/{ticket_id}")
+@router.get("/tickets/{ticket_id}", dependencies=owned)
 def get_ticket(ticket_id: int):
     """Full ticket detail and structured handoff."""
     return views.technician_ticket(ticket_id)
@@ -70,19 +71,19 @@ def send_message(ticket_id: int, body: TechnicianMessageRequest):
     return views.technician_ticket(ticket_id)
 
 
-@router.post("/tickets/{ticket_id}/typing", status_code=204)
+@router.post("/tickets/{ticket_id}/typing", status_code=204, dependencies=owned)
 def typing(ticket_id: int, body: TechnicianRef):
     """Heartbeat while a technician types a reply, shown to the requester."""
     technician.typing(ticket_id, body.technician_id)
 
 
 @router.get("/dashboard")
-def dashboard():
+def dashboard(scope: str = Depends(portal_scope)):
     """Ticket counts for the dashboard, calculated from the database."""
-    return views.dashboard_stats()
+    return views.dashboard_stats(scope)
 
 
 @router.get("/feed")
-def feed():
+def feed(scope: str = Depends(portal_scope)):
     """Recent activity across all tickets, newest first (the live feed)."""
-    return views.activity_feed()
+    return views.activity_feed(scope)

@@ -64,6 +64,7 @@ The database has tables for employees, technicians, tickets, messages, troublesh
 - All text is escaped before display, with a strict Content Security Policy.
 - Ticket text and web pages are treated as data, never as instructions to the AI.
 - The AI never asks for passwords or MFA codes, and never runs commands.
+- Each browser sees and changes only its own tickets, and tickets are deleted after 7 days of inactivity.
 - Per-visitor message limits and a daily cap keep AI costs under control. Visitor IPs are stored only as salted hashes.
 
 ## Configuration
@@ -78,6 +79,7 @@ All settings live in `.env` (see `.env.example`). The main ones:
 | `MAX_WEB_SEARCHES` | 1 | Web searches per AI reply (0 turns search off) |
 | `REASONING_EFFORT` | low | How much the model "thinks" before replying (lower is faster) |
 | `ASSISTANT_VERSION` | 2 | 2 is the improved assistant; 1 is the original, kept for comparison |
+| `TICKET_RETENTION_DAYS` | 7 | Tickets untouched this long are deleted |
 | `TRUST_PROXY_HEADERS` | false | Set to true when hosted behind a proxy, so limits see each real visitor |
 
 ## Hosting
@@ -86,6 +88,6 @@ Any Python or Docker host works (a `Dockerfile` is included). Set `OPENAI_API_KE
 
 ## Known Limitations
 
-- No login, by design for the demo: the technician portal is open to anyone.
+- No login, by design for the demo. Each browser sees only its own tickets, so every visitor gets a private, blank demo.
 - Updates arrive by polling every few seconds rather than WebSockets.
 - SQLite and in-memory presence suit a single server instance.

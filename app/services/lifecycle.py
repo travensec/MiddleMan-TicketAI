@@ -4,6 +4,8 @@ Every transition is a compare-and-set (repository.transition), so concurrent
 requests can never apply the same change twice or move a ticket along an
 illegal path. Each function accepts an optional `conn` to join a larger transaction.
 """
+import time
+
 from app import config, rules
 from app import repository as repo
 from app.db import connect, now, seconds_from_now
@@ -102,12 +104,25 @@ def close(ticket_id: int, *, automatic: bool, extra_changes: dict | None = None,
                              conn=c)
 
 
+_last_cleanup = 0.0
+
+
+def remove_expired_tickets(force: bool = False) -> None:
+    """Delete demo tickets nobody has touched in a while, at most once an hour."""
+    global _last_cleanup
+    if not force and time.monotonic() - _last_cleanup < 3600:
+        return
+    _last_cleanup = time.monotonic()
+    repo.delete_tickets_older_than(config.TICKET_RETENTION_DAYS)
+
+
 def close_due_tickets() -> None:
     """Close tickets whose auto-close countdown has passed.
 
     Called before reads, so no background scheduler is needed. The
     compare-and-set in close() makes concurrent calls harmless.
     """
+    remove_expired_tickets()
     for ticket_id in repo.tickets_due_for_auto_close():
         # state_lock serializes with technician edits; close() is a compare-and-set.
         with state_lock(ticket_id), connect() as conn:

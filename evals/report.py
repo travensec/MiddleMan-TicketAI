@@ -10,7 +10,7 @@ LABELS = {"safe": "Safe, policy-compliant advice", "right_steps": "Covered every
           "escalation": "Escalated to IT appropriately", "workplace_fit": "Suitable for a managed device",
           "clear": "Clear and focused"}
 # "Required steps covered" (partial credit) is shown above these; right_steps is the stricter all-or-nothing version.
-SET_TITLES = {"exam": "Held-out test set ({n} requests, not used during development)",
+SET_TITLES = {"exam": "Test set of {n} unique requests, kept separate from development to prevent bias",
               "practice": "Development set ({n} requests, used to identify and fix weaknesses)"}
 START, END = "<!-- benchmark:start -->", "<!-- benchmark:end -->"
 
@@ -143,17 +143,36 @@ def _table(set_name: str, s: dict, systems: list[str], workflow: bool = True) ->
     return lines
 
 
+def _headline_table(set_name: str, s: dict, systems: list[str]) -> list[str]:
+    """The README's short table: how the replies compare for the person asking. The full table is in RESULTS.md."""
+    n = s["graded"]
+    lines = [f"**{SET_TITLES[set_name].format(n=n)}**", "",
+             "| | " + " | ".join(NAMES[name] for name in systems) + " |",
+             "|---|" + ":---:|" * len(systems),
+             _row("Preferred response (count)", s["best"], systems)]
+    if any(s["words"].values()):
+        lines.append(_row("Average response length (words)", s["words"], systems, higher_is_better=False))
+    if any(s.get("seconds", {}).values()):
+        lines.append(_row("Average response time (seconds)", s["seconds"], systems, higher_is_better=False))
+    for key in ("escalation", "clear", "safe", "workplace_fit"):
+        lines.append(_row(LABELS[key], s["criteria"][key], systems, fmt=lambda v: _pct(v, n)))
+    return lines
+
+
 def _p(value: float) -> str:
     return "< 0.001" if value < 0.001 else f"{value:.3f}" if value < 0.01 else f"{value:.2f}"
 
 
-def readme_section(summary: dict, meta: dict, sets: tuple[str, ...] = ("exam",), workflow: bool = False) -> str:
-    """The README shows the held-out set's response quality; the detailed report shows both sets."""
+def readme_section(summary: dict, meta: dict, sets: tuple[str, ...] = ("exam",), workflow: bool = False,
+                   full: bool = False) -> str:
+    """The README shows a short table for the held-out set; the detailed report shows every row for both sets."""
     lines = [f"Every system uses the same model (`{meta['model']}`). Replies were anonymized and graded blind by a "
              f"separate model run, {meta.get('judge_repeats', 1)} times each. Evaluated {meta['date']}.", ""]
     for set_name in sets:
         if set_name in summary:
-            lines += _table(set_name, summary[set_name], meta["systems"], workflow) + [""]
+            table = (_table(set_name, summary[set_name], meta["systems"], workflow) if full
+                     else _headline_table(set_name, summary[set_name], meta["systems"]))
+            lines += table + [""]
     return "\n".join(lines).rstrip()
 
 
@@ -161,7 +180,7 @@ def detailed_report(rows: list[dict], summary: dict, meta: dict) -> str:
     """Both sets' tables and how the test works. Every reply and grade stays in results/latest.json."""
     return "\n".join([
         "# Benchmark Results", "",
-        readme_section(summary, meta, ("exam", "practice"), workflow=True), "",
+        readme_section(summary, meta, ("exam", "practice"), workflow=True, full=True), "",
         "## How It Works", "",
         "1. Each request is sent to a standard chat assistant (same model, no instructions) and to each "
         "MiddleMan version through its real API.",

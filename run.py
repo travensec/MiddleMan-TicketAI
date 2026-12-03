@@ -4,7 +4,7 @@ First run: creates a private virtual environment (.venv) and installs the
 requirements. Every run: starts the app and opens it in your browser.
 Without an OpenAI key in .env the app runs in simulated mode, so no setup is needed.
 
-Options:  --port 8000   --no-browser   --empty (start without the example tickets)
+Options:  --port 8000   --no-browser
 """
 import argparse
 import hashlib
@@ -35,17 +35,6 @@ def _port_free(port: int) -> bool:
         return s.connect_ex(("127.0.0.1", port)) != 0
 
 
-def _seed_default(seed: bool) -> None:
-    """Example tickets on by default, unless .env decides or --empty was given."""
-    env_file = ROOT / ".env"
-    in_env_file = env_file.exists() and any(
-        line.strip().startswith("SEED_DEMO_DATA=") for line in env_file.read_text(encoding="utf-8").splitlines())
-    if not seed:
-        os.environ["SEED_DEMO_DATA"] = "false"
-    elif not in_env_file:
-        os.environ.setdefault("SEED_DEMO_DATA", "true")
-
-
 def _in_project_venv() -> bool:
     return Path(sys.prefix).resolve() == VENV.resolve()
 
@@ -66,9 +55,34 @@ def _prepare_venv() -> None:
         STAMP.write_text(wanted)
 
 
-def _serve(port: int, open_browser: bool, seed: bool) -> None:
+def _banner(url: str, live: bool, model: str) -> None:
+    """The startup box. Without an API key it says loudly that the AI is simulated."""
+    color = sys.stdout.isatty() and not os.getenv("NO_COLOR")
+    if color and os.name == "nt":
+        os.system("")  # turns on color support in older Windows consoles
+    yellow, green, bold, reset = ("\033[33m", "\033[32m", "\033[1m", "\033[0m") if color else ("", "", "", "")
+    width = 92
+    rule = "  " + "=" * width
+
+    def center(text: str, style: str = "") -> str:
+        return f"{style}  {text.center(width).rstrip()}{reset}"
+
+    lines = [rule]
+    if live:
+        lines.append(center(f"Live AI connected ({model})", green + bold))
+    else:
+        lines += [center("NO OPENAI API KEY DETECTED: The AI is simulated until you put your own API key in .env",
+                         yellow + bold),
+                  center("Replies come from simple built-in rules, not a real AI model.", yellow)]
+    lines += [rule,
+              center(f"MiddleMan TicketAI is now running at {url}", bold),
+              center("Press Ctrl + C to stop the server"),
+              rule]
+    print("\n" + "\n".join(lines) + "\n")
+
+
+def _serve(port: int, open_browser: bool) -> None:
     os.chdir(ROOT)
-    _seed_default(seed)
     if not _port_free(port):
         sys.exit(f"Port {port} is already in use (is MiddleMan already running?). Try: python run.py --port 8001")
     import uvicorn  # installed in .venv by _prepare_venv
@@ -76,10 +90,7 @@ def _serve(port: int, open_browser: bool, seed: bool) -> None:
     from app import config  # reads .env
 
     url = f"http://127.0.0.1:{port}"
-    print(f"\n  MiddleMan is running at {url}\n  Technician Portal: {url}/tickets\n  Press Ctrl+C to stop.\n")
-    if config.AI_MODE != "live":
-        print("  Note: without an OpenAI API key set in .env, the AI is simulated (simple rule-based replies).\n"
-              "  To use the real AI, copy .env.example to .env and add your key. See the README.\n")
+    _banner(url, config.AI_MODE == "live", config.OPENAI_MODEL)
     if open_browser:
         threading.Timer(1.5, webbrowser.open, args=[url]).start()
     uvicorn.run("app.main:app", host="127.0.0.1", port=port, log_level="warning")
@@ -89,14 +100,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run MiddleMan - TicketAI locally.")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--no-browser", action="store_true", help="don't open a browser tab")
-    parser.add_argument("--empty", action="store_true", help="start without the example tickets")
     args = parser.parse_args()
 
     _check_python()
     try:
         _prepare_venv()  # also re-installs when requirements.txt changed (e.g. after a git pull)
         if _in_project_venv():
-            _serve(args.port, not args.no_browser, seed=not args.empty)
+            _serve(args.port, not args.no_browser)
         else:
             # Hand over to the .venv interpreter so the installed packages are used.
             sys.exit(subprocess.call([str(VENV_PYTHON), str(ROOT / "run.py"), *sys.argv[1:]]))

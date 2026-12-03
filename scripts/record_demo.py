@@ -30,6 +30,8 @@ from playwright.async_api import async_playwright
 
 # The Technician Portal shows a one-time "demo access" notice; the recording skips it.
 SKIP_DEMO_NOTICE = "localStorage.setItem('mm_demo_notice_seen', '1')"
+# Each browser sees only its own tickets; the recorder uses the sample tickets' browser ID so they appear.
+USE_SAMPLE_TICKETS = "localStorage.setItem('mm_visitor_id', 'seed-demo-browser')"
 
 ROOT = Path(__file__).resolve().parent.parent
 GIF = ROOT / "docs" / "demo.gif"
@@ -331,6 +333,7 @@ async def main(simulated: bool, skip_screenshots: bool):
             browser = await p.chromium.launch()
             ctx = await browser.new_context(viewport=VIEWPORT, device_scale_factor=1)
             await ctx.add_init_script(SKIP_DEMO_NOTICE)
+            await ctx.add_init_script(USE_SAMPLE_TICKETS)
             page = await ctx.new_page()
             recorder = Recorder()
             await recorder.attach(page)

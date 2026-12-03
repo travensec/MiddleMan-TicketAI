@@ -54,6 +54,9 @@ ASSISTANT_VERSION = 1 if os.getenv("ASSISTANT_VERSION", "2").strip() == "1" else
 # --- Storage ----------------------------------------------------------------
 DATABASE_PATH = os.getenv("DATABASE_PATH", "middleman.db")
 SEED_DEMO_DATA = _bool("SEED_DEMO_DATA", False)       # example tickets on an empty database
+# Each browser sees only its own tickets, in the chat and the Technician Portal, so every visitor starts
+# with a blank site and clearing the browser's data starts over. Tickets untouched this long are deleted.
+TICKET_RETENTION_DAYS = _int("TICKET_RETENTION_DAYS", 7)
 
 # --- Ticket behaviour -------------------------------------------------------
 AUTO_CLOSE_SECONDS = _int("AUTO_CLOSE_SECONDS", 30)   # after the requester confirms a fix

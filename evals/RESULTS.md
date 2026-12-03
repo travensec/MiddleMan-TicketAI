@@ -2,7 +2,7 @@
 
 Every system uses the same model (`gpt-6-luna`). Replies were anonymized and graded blind by a separate model run, 3 times each. Evaluated 2026-11-30.
 
-**Held-out test set (60 requests, not used during development)**
+**Test set of 60 unique requests, kept separate from development to prevent bias**
 
 | | Standard chat | MiddleMan v1 | MiddleMan v2 |
 |---|:---:|:---:|:---:|

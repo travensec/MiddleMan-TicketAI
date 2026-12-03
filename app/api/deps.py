@@ -1,9 +1,10 @@
 """Request dependencies shared by the API routers."""
 import re
 
-from fastapi import Header, HTTPException, Request
+from fastapi import Depends, Header, HTTPException, Request
 
 from app import config
+from app import repository as repo
 from app.services import limits
 
 _VISITOR_ID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
@@ -27,6 +28,17 @@ def visitor_id(x_visitor_id: str | None = Header(None)) -> str:
     if not x_visitor_id or not _VISITOR_ID.match(x_visitor_id):
         raise HTTPException(400, "Missing or invalid X-Visitor-Id header.")
     return x_visitor_id
+
+
+def portal_scope(x_visitor_id: str | None = Header(None)) -> str:
+    """The Technician Portal shows only this browser's tickets: every visitor gets a private demo."""
+    return visitor_id(x_visitor_id)
+
+
+def own_ticket(ticket_id: int, scope: str = Depends(portal_scope)) -> None:
+    """Another browser's ticket looks like it doesn't exist."""
+    if repo.ticket_visitor(ticket_id) != scope:
+        raise HTTPException(status_code=404, detail="Ticket not found.")
 
 
 def requester_rate_limit(request: Request) -> None:

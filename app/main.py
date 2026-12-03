@@ -17,6 +17,7 @@ from app.api import general, requester, technician
 from app.db import init_db
 from app.errors import ServiceError
 from app.seed import seed_demo_data
+from app.services import lifecycle
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 for noisy in ("httpx", "httpx2", "openai"):  # the OpenAI SDK logs through httpx2
@@ -34,7 +35,8 @@ async def lifespan(_: FastAPI):
     # so dashboard reads stay fast while several chats wait on OpenAI.
     anyio.to_thread.current_default_thread_limiter().total_tokens = max(40, config.MAX_CONCURRENT_AI_TURNS * 4)
     init_db()  # creates or upgrades the schema; never deletes data
-    if config.SEED_DEMO_DATA and seed_demo_data():
+    lifecycle.remove_expired_tickets(force=True)
+    if config.SEED_DEMO_DATA and seed_demo_data():  # only the seed browser ID sees these (the demo recorder)
         log.info("Inserted demo example tickets.")
     log.info("AI mode: %s%s", config.AI_MODE, f" ({config.OPENAI_MODEL})" if config.AI_MODE == "live" else "")
     yield

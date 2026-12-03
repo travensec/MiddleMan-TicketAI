@@ -26,7 +26,7 @@ def test_conversation_survives_restart(client):
 def test_input_validation(client):
     assert new_ticket(client, "   ").status_code == 422
     assert new_ticket(client, "x" * (config.MAX_MESSAGE_CHARS + 1)).status_code == 422
-    assert client.post("/api/my-tickets", json={"message": "hi"}).status_code == 400  # no visitor header
+    assert client.post("/api/my-tickets", json={"message": "hi"}, headers={"X-Visitor-Id": ""}).status_code == 400
     assert new_ticket(client, "hello", employee_id=999).status_code == 422
 
 

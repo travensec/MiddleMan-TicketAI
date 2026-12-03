@@ -188,7 +188,7 @@ def main(argv=None) -> int:
     (ROOT / "evals" / "RESULTS.md").write_text(report.detailed_report(rows, s, meta), encoding="utf-8", newline="\n")
     section = report.readme_section(s, meta)
     readme_updated = not args.no_readme and "exam" in s and report.update_readme(ROOT / "README.md", section)
-    printed = section if "exam" in s else report.readme_section(s, meta, ("practice",))
+    printed = section if "exam" in s else report.readme_section(s, meta, ("practice",), full=True)
 
     for row in rows:
         best = row.get("verdict", {}).get("best") or "; ".join(f"{k}: {v[:60]}" for k, v in row["errors"].items())

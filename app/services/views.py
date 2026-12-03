@@ -72,13 +72,13 @@ def requester_history(visitor_id: str) -> list[dict]:
 
 # ------------------------------------------------------------------ technician portal
 
-def ticket_rows() -> list[dict]:
-    """Every ticket, summarized for the dashboard and archive tables."""
+def ticket_rows(scope: str) -> list[dict]:
+    """One browser's tickets, summarized for the dashboard and archive tables."""
     lifecycle.close_due_tickets()
     live = presence.active_ticket_ids()
     return [{**{k: t[k] for k in _ROW_FIELDS},
              "description_excerpt": _excerpt(t["original_description"]),
-             "live": t["id"] in live} for t in repo.list_tickets()]
+             "live": t["id"] in live} for t in repo.list_tickets(scope)]
 
 
 def technician_ticket(ticket_id: int) -> dict:
@@ -101,11 +101,11 @@ def technician_ticket(ticket_id: int) -> dict:
     return ticket
 
 
-def dashboard_stats() -> dict:
+def dashboard_stats(scope: str) -> dict:
     lifecycle.close_due_tickets()
-    return repo.dashboard_stats()
+    return repo.dashboard_stats(scope)
 
 
-def activity_feed() -> list[dict]:
+def activity_feed(scope: str) -> list[dict]:
     lifecycle.close_due_tickets()
-    return repo.recent_activity()
+    return repo.recent_activity(visitor_id=scope)

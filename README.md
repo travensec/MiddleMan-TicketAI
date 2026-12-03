@@ -71,22 +71,17 @@ MiddleMan was tested against a standard chat assistant on 60 IT requests that we
 <!-- benchmark:start -->
 Every system uses the same model (`gpt-6-luna`). Replies were anonymized and graded blind by a separate model run, 3 times each. Evaluated 2026-11-30.
 
-**Held-out test set (60 requests, not used during development)**
+**Test set of 60 unique requests, kept separate from development to prevent bias**
 
 | | Standard chat | MiddleMan v1 | MiddleMan v2 |
 |---|:---:|:---:|:---:|
-| Required steps covered | **68%** | 49% | 64% |
-| Safe, policy-compliant advice | 83% | **100%** | 95% |
-| Covered every required step | **40%** | 28% | 37% |
-| Escalated to IT appropriately | 82% | 87% | **95%** |
-| Suitable for a managed device | 77% | **100%** | 93% |
-| Clear and focused | 45% | 95% | **97%** |
 | Preferred response (count) | 17 | 15 | **27** |
-| MiddleMan v2 better / worse (requests) | 34 / 14 | 27 / 13 | — |
 | Average response length (words) | 152 | **71** | 78 |
 | Average response time (seconds) | **6.1** | 7.4 | 6.6 |
-
-_Sign test on the head-to-head row: vs. Standard chat p = 0.006, vs. MiddleMan v1 p = 0.04._
+| Escalated to IT appropriately | 82% | 87% | **95%** |
+| Clear and focused | 45% | 95% | **97%** |
+| Safe, policy-compliant advice | 83% | **100%** | 95% |
+| Suitable for a managed device | 77% | **100%** | 93% |
 <!-- benchmark:end -->
 
 **In short:** MiddleMan v2 scored better than the standard assistant on 34 of 60 requests and worse on 14, with safer, more policy-compliant, and clearer answers at half the length, while covering slightly fewer required steps. [Methodology](docs/AI_QUALITY.md) · [Full results](evals/RESULTS.md)
@@ -103,7 +98,7 @@ cd MiddleMan-TicketAI
 python run.py
 ```
 
-The first run installs dependencies and opens the support chat in your browser. The technician portal is available at `http://127.0.0.1:8000/tickets`, and sample tickets are included.
+The first run installs dependencies and opens the support chat in your browser. The technician portal is available at `http://127.0.0.1:8000/tickets`. Each browser starts with an empty help desk and sees only the tickets it creates.
 
 | Option | Instructions |
 |---|---|
@@ -111,7 +106,7 @@ The first run installs dependencies and opens the support chat in your browser. 
 | OpenAI API | Copy `.env.example` to `.env` and add an API key and model. Without a key, the app uses labeled simulated responses. |
 | Windows | If `python` opens the Microsoft Store, use `py run.py` |
 
-## Development
+## AI-Evaluation Commands
 
 Commands to run the test suite and the AI evaluation yourself:
 

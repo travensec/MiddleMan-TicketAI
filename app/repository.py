@@ -114,6 +114,24 @@ def get_ticket(ticket_id: int, conn=None) -> dict | None:
         return _ticket(row) if row else None
 
 
+def ticket_visitor(ticket_id: int) -> str | None:
+    """The browser that created a ticket (None if there is no such ticket)."""
+    with connect() as conn:
+        row = conn.execute("SELECT visitor_id FROM tickets WHERE id = ?", (ticket_id,)).fetchone()
+        return row[0] if row else None
+
+
+def delete_tickets_older_than(days: int) -> int:
+    """Housekeeping: remove tickets (and everything attached) not updated in `days` days."""
+    cutoff = hours_ago(days * 24)
+    with connect() as conn:
+        ids = [r[0] for r in conn.execute("SELECT id FROM tickets WHERE updated_at < ?", (cutoff,))]
+        for table in ("messages", "troubleshooting_steps", "ticket_events"):
+            conn.executemany(f"DELETE FROM {table} WHERE ticket_id = ?", [(i,) for i in ids])
+        conn.executemany("DELETE FROM tickets WHERE id = ?", [(i,) for i in ids])
+        return len(ids)
+
+
 def list_tickets(visitor_id: str | None = None) -> list[dict]:
     """Every ticket (technician portal), or one browser's tickets (chat history)."""
     with connect() as conn:
@@ -184,8 +202,8 @@ def tickets_due_for_auto_close() -> list[int]:
         return [r["id"] for r in rows]
 
 
-def dashboard_stats() -> dict:
-    """Technician dashboard metrics, counted from real records."""
+def dashboard_stats(visitor_id: str | None = None) -> dict:
+    """Technician dashboard metrics, counted from real records (one browser's)."""
     queries = {
         "open": "status NOT IN ('Resolved','Closed')",
         "critical": "priority = 'P1' AND status NOT IN ('Resolved','Closed')",
@@ -194,8 +212,9 @@ def dashboard_stats() -> dict:
         "in_progress": "status = 'In Progress'",
         "resolved": "status IN ('Resolved','Closed')",
     }
+    scope, args = (" AND visitor_id = ?", (visitor_id,)) if visitor_id else ("", ())
     with connect() as conn:
-        return {name: conn.execute(f"SELECT COUNT(*) FROM tickets WHERE {where}").fetchone()[0]
+        return {name: conn.execute(f"SELECT COUNT(*) FROM tickets WHERE {where}{scope}", args).fetchone()[0]
                 for name, where in queries.items()}
 
 
@@ -271,15 +290,16 @@ FEED_EVENTS = ("escalated", "early_warning", "technician_assigned", "technician_
                "reopened", "resolution_confirmed", "closed")
 
 
-def recent_activity(limit: int = 40) -> list[dict]:
-    """Newest ticket milestones across all tickets (the live feed)."""
+def recent_activity(limit: int = 40, visitor_id: str | None = None) -> list[dict]:
+    """Newest ticket milestones across all tickets (one browser's): the live feed."""
+    scope, args = (" AND t.visitor_id = ?", (visitor_id,)) if visitor_id else ("", ())
     with connect() as conn:
         rows = conn.execute(
             f"""SELECT ev.id, ev.ticket_id, ev.event_type AS kind, ev.description AS text, ev.actor,
                        ev.created_at, t.priority, t.summary
                 FROM ticket_events ev JOIN tickets t ON t.id = ev.ticket_id
-                WHERE ev.event_type IN ({', '.join('?' * len(FEED_EVENTS))})
-                ORDER BY ev.id DESC LIMIT ?""", (*FEED_EVENTS, limit))
+                WHERE ev.event_type IN ({', '.join('?' * len(FEED_EVENTS))}){scope}
+                ORDER BY ev.id DESC LIMIT ?""", (*FEED_EVENTS, *args, limit))
         return [{**dict(r), "code": ticket_code(r["ticket_id"])} for r in rows]
 
 

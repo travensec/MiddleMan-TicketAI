@@ -87,7 +87,7 @@ def _ask_middleman(message: str) -> MiddleManResult:
     if response.status_code >= 400:
         return MiddleManResult(reply="", error=response.text[:300])
     ticket_id = response.json()["ticket"]["id"]
-    t = c.get(f"/api/tickets/{ticket_id}").json()
+    t = c.get(f"/api/tickets/{ticket_id}", headers=visitor).json()
     ai_text = [m["content"] for m in t["messages"] if m["sender_type"] == "ai"]
     errors = [m["content"] for m in t["messages"] if m["sender_type"] == "system" and "unavailable" in m["content"]]
     return MiddleManResult(

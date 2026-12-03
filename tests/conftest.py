@@ -24,7 +24,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(presence, "_typing", {})
     monkeypatch.setattr(presence, "_ai_busy", set())
     monkeypatch.setattr(limits, "_ai_slots", None)
-    with TestClient(app) as c:
+    with TestClient(app, headers=VISITOR) as c:  # technician calls act as the same browser by default
         yield c
 
 
